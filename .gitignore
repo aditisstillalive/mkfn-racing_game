@@ -1,0 +1,4 @@
+out/
+node_modules/
+skills-lock.json
+.shots-raw/
