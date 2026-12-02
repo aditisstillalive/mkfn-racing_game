@@ -1,16 +1,14 @@
-// A working best-game-01 entry (Node 22, standard library only): the game is this directory's
-// game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
-// modules, no library and no network request), and the program hands it in. It copies game/ and
-// screenshots/ from beside this file to /output and writes /output/dossier.json, the summary the
-// judge reads, with the vendored make.fun library. A starting point, not a winner: Block Dodger, a
-// plain 2D canvas game where a paddle dodges falling blocks and catches coins, with a title screen,
-// score, lives and levels, game over and restart, flat colours and no sound. Build your own game
-// (any genre, any library you vendor under game/, or none), put your 3 or 4 PNG or JPEG screenshots
-// in screenshots/ (the first by name is the cover) and run it.
+// KERBFIRE hand-in (Node 22, standard library only). KERBFIRE is an original top-down circuit racer:
+// eight-car races on six hand-shaped circuits (tarmac, desert, forest, snow, night city, dirt), five car
+// classes with distinct handling and silhouettes, AI rivals that brake to a racing-line speed profile,
+// a slip model with drifts, skid marks, smoke and barrier sparks, a five-light start, lap and sector
+// timing with live gaps, telemetry, a three-cup championship with prize money and 30 garage upgrades.
+// The game is game/ (plain ES modules, no library, no network). This program copies game/ and
+// screenshots/ to /output, writes /output/dossier.json with the kit's buildDossier, and prints a
+// summary of what the judge will read.
 //
-// Serve it locally with `node serve.ts`, then open http://localhost:8080.
-// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
-//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+// Play locally: `node serve.ts`, then open http://localhost:8080.
+// Hand in locally: mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
@@ -39,16 +37,34 @@ const caps: DossierCaps = {
   game_path_max_bytes: 1000,
 };
 try {
-  writeFileSync(
-    join(out, 'dossier.json'),
-    buildDossier(out, caps),
-  );
+  const dossier = buildDossier(out, caps);
+  writeFileSync(join(out, 'dossier.json'), dossier);
+  reportDossier(dossier);
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
   // grader keeps a run's output from you, so a local run (above) is where you read this before you submit.
   console.error(refusalReport(out, 'game', caps, err));
   process.exitCode = 1;
+}
+
+/** Print the dossier's size against the gate's caps and the source text budget, so a pass that grows the game shows it. */
+function reportDossier(dossier: string): void {
+  const bytes = Buffer.byteLength(dossier);
+  const shots = readdirSync(join(out, 'screenshots')).filter((n) => !n.startsWith('.')).sort();
+  const sources: string[] = [];
+  const walk = (dir: string, rel: string): void => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const path = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) walk(join(dir, e.name), path);
+      else if (/\.(html|js|mjs|css|json)$/.test(e.name)) sources.push(path);
+    }
+  };
+  walk(join(out, 'game'), '');
+  const textBytes = sources.reduce((sum, p) => sum + lstatSync(join(out, 'game', p)).size, 0);
+  console.log(`KERBFIRE dossier: ${(bytes / 1024).toFixed(0)} KiB of ${(DOSSIER_MAX_BYTES / 1024).toFixed(0)} KiB cap`);
+  console.log(`  screenshots: ${shots.join(', ')}`);
+  console.log(`  source files: ${sources.length}, ${(textBytes / 1024).toFixed(1)} KiB of the ${(caps.text_max_bytes / 1024).toFixed(0)} KiB text budget${textBytes > caps.text_max_bytes ? ' (OVER: the tail is cut)' : ''}`);
 }
 
 // ---- dossier refusals: this block is the same in every make.fun game and app kit's main.ts ----
