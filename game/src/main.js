@@ -257,7 +257,7 @@ function frame(now) {
 /** Render a ?shot= scene once and stop: the frame the screenshot tool captures. */
 function renderShot(name) {
   if (name === 'race') {
-    const scene = stageRaceShot(screen.h);
+    const scene = stageRaceShot(screen.h, params.get('track') ?? undefined);
     Object.assign(app, { screen: 'race', race: scene.race, fx: scene.fx, cam: scene.cam });
   } else if (name === 'finish') {
     const scene = stageFinishShot(screen.h);
@@ -271,7 +271,8 @@ function renderShot(name) {
   document.body.dataset.shot = 'ready';
 }
 
-const shot = new URLSearchParams(location.search).get('shot');
+const params = new URLSearchParams(location.search);
+const shot = params.get('shot');
 if (shot) renderShot(shot);
 else {
   installControls(canvas);

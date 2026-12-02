@@ -58,9 +58,9 @@ export function emitRaceEffects(fx, race, dt, smokeColor = '220,220,220') {
         spawn(fx, { kind: 'smoke', x: wheels[w], y: wheels[w + 1], vx: (rand() - 0.5) * 2, vy: (rand() - 0.5) * 2, life: 1.0, age: 0, size: 0.45 + rand() * 0.4, color: smokeColor });
       }
     }
-    if (!car.onAsphalt && speed > 6 && rand() < 0.7) {
+    if (!car.onAsphalt && speed > 6 && rand() < 0.35) {
       const { vx, vy } = worldVelocity(car);
-      spawn(fx, { kind: 'dust', x: wheels[0], y: wheels[1], vx: -vx * 0.1 + (rand() - 0.5) * 3, vy: -vy * 0.1 + (rand() - 0.5) * 3, life: 1.1, age: 0, size: 1 + rand(), color: race.track.def.palette.runoff });
+      spawn(fx, { kind: 'dust', x: wheels[0], y: wheels[1], vx: -vx * 0.1 + (rand() - 0.5) * 3, vy: -vy * 0.1 + (rand() - 0.5) * 3, life: 0.9, age: 0, size: 0.5 + rand() * 0.6, color: race.track.def.palette.runoff });
     }
     if (car.scrape > 0.3 && speed > 4) {
       for (let k = 0; k < 3; k++) {

@@ -45,10 +45,10 @@ function simulate(options, stop, viewH) {
 }
 
 /** The cover: lap 2 of 3, mid-pack, the frame where the field is closest around the player. */
-export function stageRaceShot(viewH) {
+export function stageRaceShot(viewH, trackId = 'copper-canyon') {
   let best = -1, bestTick = 0, bestOptions = null;
   for (const [seed, gridSlot] of [[11, 3], [4, 2], [23, 5]]) {
-    const options = { trackId: 'harbour-hook', carId: 'vanta-gt', laps: 3, gridSlot, playerIsAI: true, playerDrift: true, seed };
+    const options = { trackId, carId: 'vanta-gt', laps: 3, gridSlot, playerIsAI: true, playerDrift: true, seed };
     const probe = createRace(options);
     const pt = probe.drivers[probe.playerIndex].timing;
     for (let tick = 1; tick < 120 * 200; tick++) {
@@ -72,7 +72,7 @@ export function stageRaceShot(viewH) {
 
 /** The finish: a full race, classified; the field is shown where it stood as the player took the flag. */
 export function stageFinishShot(viewH) {
-  const options = { trackId: 'saltwind-ridge', carId: 'mantis-open', laps: 3, gridSlot: 2, playerIsAI: true, seed: 5 };
+  const options = { trackId: 'harbour-hook', carId: 'mantis-open', laps: 3, gridSlot: 2, playerIsAI: true, seed: 5 };
   let poses = null;
   const scene = simulate(options, (r) => {
     if (!poses && r.drivers[r.playerIndex].timing.finished && r.clock - r.finishedAt > 0.35) {
