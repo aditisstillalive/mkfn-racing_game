@@ -10,7 +10,7 @@ export function drawResults(ctx, W, H, app, time) {
   const results = race.results;
   if (!results) return;
   const me = results.find((r) => r.isPlayer);
-  ctx.fillStyle = 'rgba(6, 8, 14, 0.55)';
+  ctx.fillStyle = 'rgba(6, 8, 14, 0.38)';
   ctx.fillRect(0, 0, W, H);
 
   // headline

@@ -22,7 +22,7 @@ import { stageRaceShot, stageFinishShot, stagedCareer, SHOT_SELECTION } from './
 import { UPGRADES } from './data/career.js';
 
 const canvas = document.getElementById('game');
-const ctx = canvas.getContext('2d');
+const ctx = canvas.getContext('2d', { alpha: false });
 const status = document.getElementById('status');
 const screen = { w: 0, h: 0, dpr: 1 };
 
@@ -77,6 +77,7 @@ function startRace() {
     laps: app.mode === 'trial' ? 5 : app.laps,
     gridSlot: app.mode === 'trial' ? 0 : cupMode ? 5 : 4,
     fieldSize: app.mode === 'trial' ? 1 : undefined,
+    ghost: app.mode === 'trial',
     aiPace: cupMode ? cup.aiPace : 0.97,
     seed: Math.floor(Math.random() * 1000),
   });
@@ -207,9 +208,9 @@ function render() {
   ctx.fillStyle = '#0b0e16';
   ctx.fillRect(0, 0, w, h);
   if (app.screen === 'race' || app.screen === 'results') {
-    drawRaceFrame(ctx, screen, app.race, app.cam, app.fx, { hud: app.screen === 'race' });
+    drawRaceFrame(ctx, screen, app.race, app.cam, app.fx, { hud: app.screen === 'race', tags: app.screen === 'race' });
   } else if (app.screen === 'title' && app.attract) {
-    drawRaceFrame(ctx, screen, app.attract.race, app.attract.cam, app.attract.fx, { hud: false });
+    drawRaceFrame(ctx, screen, app.attract.race, app.attract.cam, app.attract.fx, { hud: false, tags: false });
   }
   const { W, H, u } = useLayout(ctx, w, h, dpr);
   app.layoutScale = u;

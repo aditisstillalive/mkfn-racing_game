@@ -15,6 +15,8 @@ export function createEffects(seed = 1) {
     skids: new Float32Array(MAX_SKIDS * 5), // x0 y0 x1 y1 alpha
     skidHead: 0,
     skidCount: 0,
+    skidTotal: 0, // every segment ever laid (the tile cache burns new ones in)
+    tiles: null,
     lastWheels: new Map(),
     streaks: [],
   };
@@ -32,6 +34,7 @@ function addSkid(fx, x0, y0, x1, y1, a) {
   fx.skids[k] = x0; fx.skids[k + 1] = y0; fx.skids[k + 2] = x1; fx.skids[k + 3] = y1; fx.skids[k + 4] = a;
   fx.skidHead = (fx.skidHead + 1) % MAX_SKIDS;
   fx.skidCount = Math.min(MAX_SKIDS, fx.skidCount + 1);
+  fx.skidTotal++;
 }
 
 function spawn(fx, p) {
@@ -64,6 +67,13 @@ export function emitRaceEffects(fx, race, dt, smokeColor = '220,220,220') {
         const { vx, vy } = worldVelocity(car);
         spawn(fx, { kind: 'spark', x: car.x + (rand() - 0.5) * 2, y: car.y + (rand() - 0.5) * 2, vx: vx * 0.6 + (rand() - 0.5) * 14, vy: vy * 0.6 + (rand() - 0.5) * 14, life: 0.35 + rand() * 0.25, age: 0, size: 0.15 });
       }
+    }
+    if (car.draft > 0.25 && rand() < car.draft * 0.9) {
+      // slipstream: air streaming past the following car
+      const { vx, vy } = worldVelocity(car);
+      const c = Math.cos(car.heading), s = Math.sin(car.heading);
+      const side = (rand() - 0.5) * car.stats.width * 1.6;
+      spawn(fx, { kind: 'wind', x: car.x + c * car.stats.length * 0.6 - s * side, y: car.y + s * car.stats.length * 0.6 + c * side, vx: vx * 0.55, vy: vy * 0.55, life: 0.3, age: 0, size: 0.1 });
     }
     if (car.boosting) {
       const c = Math.cos(car.heading), s = Math.sin(car.heading);
@@ -105,20 +115,6 @@ export function updateParticles(fx, dt) {
   ps.length = w;
 }
 
-/** Skid marks (under cars). */
-export function paintSkids(ctx, fx) {
-  ctx.lineCap = 'round';
-  ctx.lineWidth = 0.32;
-  ctx.strokeStyle = 'rgba(15, 15, 18, 0.45)';
-  ctx.beginPath();
-  for (let i = 0; i < fx.skidCount; i++) {
-    const k = i * 5;
-    ctx.moveTo(fx.skids[k], fx.skids[k + 1]);
-    ctx.lineTo(fx.skids[k + 2], fx.skids[k + 3]);
-  }
-  ctx.stroke();
-}
-
 /** Smoke, dust, sparks, flames and confetti (over cars). */
 export function paintParticles(ctx, fx) {
   for (const p of fx.particles) {
@@ -136,6 +132,13 @@ export function paintParticles(ctx, fx) {
       ctx.beginPath();
       ctx.moveTo(p.x, p.y);
       ctx.lineTo(p.x - p.vx * 0.04, p.y - p.vy * 0.04);
+      ctx.stroke();
+    } else if (p.kind === 'wind') {
+      ctx.strokeStyle = `rgba(235, 245, 255, ${(1 - t) * 0.55})`;
+      ctx.lineWidth = 0.14;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x - p.vx * 0.09, p.y - p.vy * 0.09);
       ctx.stroke();
     } else if (p.kind === 'flame') {
       ctx.fillStyle = `rgba(${120 + (1 - t) * 135}, ${180 * (1 - t) + 60}, 255, ${(1 - t) * 0.85})`;
@@ -166,7 +169,7 @@ function hexToRgb(hex) {
 
 /** Screen-space speed streaks at the frame edges; `speed` in m/s. Drawn with an identity transform. */
 export function paintSpeedStreaks(ctx, w, h, speed, heading, time) {
-  const strength = Math.max(0, (speed - 30) / 50);
+  const strength = Math.min(1.2, Math.max(0, (speed - 26) / 40));
   if (strength <= 0) return;
   const rand = createRandom(Math.floor(time * 30));
   ctx.lineCap = 'round';

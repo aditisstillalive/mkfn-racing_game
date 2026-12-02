@@ -12,6 +12,7 @@ import { createCar, classGripOn, surfaceTraction } from '../physics/carPhysics.j
 import { createDriverBrain } from '../ai/driverAI.js';
 import { createTiming } from './lapTiming.js';
 import { createTelemetry } from './telemetry.js';
+import { createGhost } from './ghostLap.js';
 
 const circuitCache = new Map();
 
@@ -94,5 +95,7 @@ export function createRace(options) {
     telemetry: createTelemetry(track),
     finishOrder: [],
     seed: options.seed ?? 1,
+    ghost: options.ghost ? createGhost() : null,
+    playerLapTick: 0,
   };
 }

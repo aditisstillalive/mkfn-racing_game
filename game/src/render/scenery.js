@@ -21,7 +21,7 @@ export function buildScenery(track) {
   const rand = createRandom(hashString(def.id));
   const wall = track.halfWidth + RUNOFF_WIDTH;
   const props = [];
-  const scatter = (count, kind, near, far, sizeLo, sizeHi) => {
+  const scatter = (count, kind, near, far, sizeLo, sizeHi, align = false) => {
     let tries = 0;
     while (count > 0 && tries++ < count * 30) {
       const i = Math.floor(rand() * track.count);
@@ -30,14 +30,32 @@ export function buildScenery(track) {
       const x = track.xs[i] + track.nx[i] * off + between(rand, -6, 6);
       const y = track.ys[i] + track.ny[i] * off + between(rand, -6, 6);
       const size = between(rand, sizeLo, sizeHi);
-      if (!clearOfTrack(track, x, y, wall + size + 1.5)) continue;
-      props.push({ kind, x, y, size, seed: rand(), angle: rand() * Math.PI * 2 });
+      if (!clearOfTrack(track, x, y, wall + size * (align ? 0.8 : 1) + 1.5)) continue;
+      if (align && props.some((p) => p.align && Math.hypot(p.x - x, p.y - y) < (p.size + size) * 0.75)) continue;
+      const angle = align ? Math.atan2(track.ty[i], track.tx[i]) : rand() * Math.PI * 2;
+      props.push({ kind, x, y, size, seed: rand(), angle, align });
       count--;
     }
   };
-  scatter(def.scenery.trees, 'tree', 4, 60, 2.2, 4.6);
-  scatter(def.scenery.rocks, 'rock', 2, 45, 1.2, 3.4);
-  scatter(def.scenery.lamps, 'lamp', 1.5, 4, 0.6, 0.8);
+  const sc = def.scenery;
+  scatter(sc.mesas ?? 0, 'mesa', 14, 70, 10, 22);
+  scatter(sc.blocks ?? 0, 'block', 4, 70, 9, 20, true);
+  scatter(sc.containers ?? 0, 'containers', 3, 40, 6, 9, true);
+  scatter(sc.trees, 'tree', 4, 60, 2.2, 4.6);
+  scatter(sc.rocks, 'rock', 2, 45, 1.2, 3.4);
+  scatter(sc.cacti ?? 0, 'cactus', 2, 50, 0.8, 1.6);
+  scatter(sc.lamps, 'lamp', 1.5, 4, 0.6, 0.8);
+
+  // Brake-marker boards (150 / 100 / 50 m) before every slow corner, on the outside of the bend.
+  for (const corner of track.corners) {
+    if (corner.radius > 85) continue;
+    const side = -corner.dir;
+    for (const [metres, label] of [[150, '3'], [100, '2'], [50, '1']]) {
+      const i = (corner.start - Math.round(metres / track.spacing) + track.count) % track.count;
+      const off = side * (track.halfWidth + 3.2);
+      props.push({ kind: 'brakeboard', x: track.xs[i] + track.nx[i] * off, y: track.ys[i] + track.ny[i] * off, angle: Math.atan2(track.ty[i], track.tx[i]), size: 1.4, label, seed: rand() });
+    }
+  }
 
   // Grandstands and billboards on both sides of the main straight.
   const standCount = def.scenery.stands;
@@ -65,7 +83,7 @@ export function buildScenery(track) {
     const off = side * (wall + 3);
     props.push({ kind: 'marshal', x: track.xs[i] + track.nx[i] * off, y: track.ys[i] + track.ny[i] * off, size: 2, number: corner.number, seed: rand() });
   }
-  const order = { rock: 0, board: 1, marshal: 2, lamp: 3, stand: 4, tree: 5 };
+  const order = { mesa: 0, rock: 1, cactus: 2, board: 3, brakeboard: 3, marshal: 4, lamp: 5, containers: 6, block: 7, stand: 8, tree: 9 };
   props.sort((a, b) => order[a.kind] - order[b.kind]);
   return props;
 }

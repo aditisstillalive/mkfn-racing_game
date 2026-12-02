@@ -9,6 +9,8 @@ import { resolveCarContacts } from '../physics/collisions.js';
 import { driveWithAI } from '../ai/driverAI.js';
 import { updateTiming, gapBetween } from './lapTiming.js';
 import { recordTelemetry, closeTelemetryLap } from './telemetry.js';
+import { updateSlipstream } from './slipstream.js';
+import { recordGhost, closeGhostLap } from './ghostLap.js';
 
 const HOLD = { throttle: 0, brake: 0, steer: 0, handbrake: true, boost: false };
 const COOLDOWN = { throttle: 0.25, brake: 0, steer: 0, handbrake: false, boost: false };
@@ -35,6 +37,7 @@ export function stepRace(race, playerInput, dt) {
     race.time += dt;
   }
 
+  if (race.started) updateSlipstream(race, dt);
   // Field band: rivals ahead of the player ease off slightly, rivals behind push a little.
   const playerTiming = race.drivers[race.playerIndex].timing;
   for (let i = 0; i < race.cars.length; i++) {
@@ -70,6 +73,10 @@ export function stepRace(race, playerInput, dt) {
   }
   if (race.started) updateOrder(race);
   recordTelemetry(race.telemetry, race.player, race.tick);
+  if (race.started) {
+    race.playerLapTick++;
+    if (race.ghost) recordGhost(race.ghost, race.player);
+  }
 
   // Everyone home, or the field has had long enough after the player: classify.
   const playerDone = playerTiming.finished;
@@ -94,6 +101,8 @@ function handleTimingEvent(race, i, ev) {
     }
     if (driver.isPlayer) {
       closeTelemetryLap(race.telemetry, ev.time);
+      race.playerLapTick = 0;
+      if (race.ghost) closeGhostLap(race.ghost, ev.time);
       if (ev.lap === race.laps - 1) announce(race, 'FINAL LAP', '#ffc23d', 2.5);
     }
   } else if (ev.type === 'finish') {

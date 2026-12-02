@@ -20,7 +20,7 @@ function offsetPoint(track, i, off) {
   return [track.xs[i] + track.nx[i] * off, track.ys[i] + track.ny[i] * off];
 }
 
-function noisePattern(ctx, base, seed) {
+function noisePattern(ctx, base, seed, metresPerPixel) {
   const c = document.createElement('canvas');
   c.width = c.height = 96;
   const g = c.getContext('2d');
@@ -33,7 +33,7 @@ function noisePattern(ctx, base, seed) {
     g.fillRect(rand() * 96, rand() * 96, 1 + rand() * 2, 1 + rand() * 2);
   }
   const pattern = ctx.createPattern(c, 'repeat');
-  pattern.setTransform(new DOMMatrix().scale(0.09));
+  pattern.setTransform(new DOMMatrix().scale(metresPerPixel));
   return pattern;
 }
 
@@ -85,7 +85,8 @@ export function paintedTrack(ctx, track, lineOffsets) {
     wallRight: polyPath(track.wallRight.x, track.wallRight.y),
     racingLine: polyPath(line, lineY),
     kerbA, kerbB, gravel, tyres,
-    asphalt: noisePattern(ctx, pal.asphalt, 7),
+    asphalt: noisePattern(ctx, pal.asphalt, 7, 0.09),
+    ground: noisePattern(ctx, pal.ground, 3, 0.35),
     scenery: buildScenery(track),
   };
   painted.set(track.def.id, entry);
@@ -95,12 +96,14 @@ export function paintedTrack(ctx, track, lineOffsets) {
 /** Ground, water, run-off, barriers, asphalt, lines, kerbs and the start/finish line. */
 export function paintTrackSurface(ctx, track, p, view) {
   const pal = track.def.palette;
-  ctx.fillStyle = pal.ground;
+  ctx.fillStyle = p.ground;
   ctx.fillRect(view.minX, view.minY, view.maxX - view.minX, view.maxY - view.minY);
   // mown stripes
+  ctx.globalAlpha = 0.55;
   ctx.fillStyle = pal.groundAlt;
   const band = 18;
   for (let x = Math.floor(view.minX / (band * 2)) * band * 2; x < view.maxX; x += band * 2) ctx.fillRect(x, view.minY, band, view.maxY - view.minY);
+  ctx.globalAlpha = 1;
   if (track.def.scenery.water) paintWater(ctx, track, view);
 
   ctx.lineJoin = 'round';
@@ -264,7 +267,15 @@ export function paintScenery(ctx, track, p, view, time) {
       const winter = track.def.id === 'glacier-switch';
       ctx.fillStyle = pal.tree;
       ctx.beginPath();
-      ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+      if (winter) {
+        // a pine seen from above: an eight-point star
+        for (let k = 0; k < 16; k++) {
+          const a = s.angle + (k / 16) * Math.PI * 2, r = k % 2 ? s.size * 0.45 : s.size;
+          if (k) ctx.lineTo(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r); else ctx.moveTo(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r);
+        }
+      } else {
+        ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+      }
       ctx.fill();
       ctx.fillStyle = winter ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.10)';
       ctx.beginPath();
@@ -285,10 +296,51 @@ export function paintScenery(ctx, track, p, view, time) {
       ctx.save();
       ctx.translate(s.x, s.y);
       ctx.rotate(s.angle);
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.fillRect(-s.size / 2 + 0.6, -0.9 + 0.6, s.size, 1.8);
+      ctx.fillStyle = '#15171d';
+      ctx.fillRect(-s.size / 2, -0.9, s.size, 1.8);
+      const inks = [['#ff5a1f', '#fff'], ['#f4f1ea', '#15171d'], ['#2f7bff', '#fff'], ['#ffc23d', '#15171d']];
+      const [bg, ink] = inks[Math.floor(s.seed * inks.length)];
+      ctx.fillStyle = bg;
+      ctx.fillRect(-s.size / 2 + 0.2, -0.7, s.size - 0.4, 1.4);
+      ctx.fillStyle = ink;
+      ctx.font = 'bold 1.05px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (s.side > 0) ctx.rotate(Math.PI);
+      ctx.fillText(s.text, 0, 0.05, s.size - 0.8);
+      ctx.restore();
+    } else if (s.kind === 'block') {
+      paintBlock(ctx, s, track.def);
+    } else if (s.kind === 'containers') {
+      paintContainers(ctx, s);
+    } else if (s.kind === 'mesa') {
+      paintMesa(ctx, s, track.def);
+    } else if (s.kind === 'cactus') {
+      ctx.fillStyle = 'rgba(0,0,0,0.2)';
+      ctx.beginPath();
+      ctx.arc(s.x + 0.5, s.y + 0.5, s.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#4f7a3a';
+      ctx.fillRect(s.x - s.size, s.y - 0.25, s.size * 2, 0.5);
+      ctx.fillRect(s.x - 0.25, s.y - s.size, 0.5, s.size * 2);
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.size * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (s.kind === 'brakeboard') {
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.angle + Math.PI / 2);
       ctx.fillStyle = '#111';
-      ctx.fillRect(-s.size / 2, -0.5, s.size, 1);
-      ctx.fillStyle = s.seed > 0.5 ? '#ff5a1f' : '#f4f1ea';
-      ctx.fillRect(-s.size / 2, -0.35, s.size, 0.7);
+      ctx.fillRect(-0.95, -0.75, 1.9, 1.5);
+      ctx.fillStyle = '#f5f5f5';
+      ctx.fillRect(-0.8, -0.6, 1.6, 1.2);
+      ctx.fillStyle = '#111';
+      ctx.font = 'bold 1.1px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(s.label, 0, 0.05);
       ctx.restore();
     } else if (s.kind === 'marshal') {
       ctx.fillStyle = '#f4f1ea';
@@ -300,6 +352,92 @@ export function paintScenery(ctx, track, p, view, time) {
       ctx.fillRect(s.x - 0.4, s.y - 0.4, 0.8, 0.8);
     }
   }
+}
+
+/** Harbour warehouses or night-city blocks, aligned with the track. */
+function paintBlock(ctx, s, def) {
+  ctx.save();
+  ctx.translate(s.x, s.y);
+  ctx.rotate(s.angle);
+  const w = s.size, d = s.size * 0.62;
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.fillRect(-w / 2 + 2, -d / 2 + 2, w, d);
+  const rand = createRandom(Math.floor(s.seed * 1e6));
+  if (def.night) {
+    ctx.fillStyle = '#1e2438';
+    ctx.fillRect(-w / 2, -d / 2, w, d);
+    ctx.fillStyle = '#2b3350';
+    ctx.fillRect(-w / 2 + 0.6, -d / 2 + 0.6, w - 1.2, d - 1.2);
+    for (let x = -w / 2 + 1.2; x < w / 2 - 1; x += 1.6) {
+      for (let y = -d / 2 + 1.2; y < d / 2 - 1; y += 1.6) {
+        if (rand() < 0.45) continue;
+        ctx.fillStyle = rand() < 0.7 ? '#ffd88a' : '#7ef9ff';
+        ctx.fillRect(x, y, 0.7, 0.7);
+      }
+    }
+    ctx.fillStyle = rand() < 0.5 ? '#ff2bd6' : '#2af5ff';
+    ctx.fillRect(-w / 2, -d / 2, w, 0.35); // neon trim
+  } else {
+    const roofs = ['#7d8694', '#5f7f99', '#9a7b62', '#6f8a6e'];
+    ctx.fillStyle = roofs[Math.floor(rand() * roofs.length)];
+    ctx.fillRect(-w / 2, -d / 2, w, d);
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    ctx.fillRect(-w / 2, -d / 2, w, d / 2);
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+    ctx.lineWidth = 0.12;
+    for (let x = -w / 2 + 1.2; x < w / 2; x += 1.2) {
+      ctx.beginPath();
+      ctx.moveTo(x, -d / 2);
+      ctx.lineTo(x, d / 2);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+/** A stack of shipping containers in rows. */
+function paintContainers(ctx, s) {
+  ctx.save();
+  ctx.translate(s.x, s.y);
+  ctx.rotate(s.angle);
+  const rand = createRandom(Math.floor(s.seed * 1e6));
+  const colours = ['#b5452e', '#2e6fb5', '#2e8f5a', '#d98a1e', '#7a3fb5', '#c9c2b4'];
+  const rows = 3, cols = 2;
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.fillRect(-6.5 + 1.2, -4 + 1.2, 13, 8);
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = -6.2 + c * 6.4, y = -3.8 + r * 2.6;
+      ctx.fillStyle = colours[Math.floor(rand() * colours.length)];
+      ctx.fillRect(x, y, 6, 2.4);
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      for (let k = 0.5; k < 6; k += 0.6) ctx.fillRect(x + k, y, 0.12, 2.4);
+    }
+  }
+  ctx.restore();
+}
+
+/** A layered rock mesa (desert and canyon). */
+function paintMesa(ctx, s, def) {
+  const rand = createRandom(Math.floor(s.seed * 1e6));
+  const pts = [];
+  for (let k = 0; k < 9; k++) {
+    const a = (k / 9) * Math.PI * 2;
+    pts.push([Math.cos(a) * s.size * (0.75 + rand() * 0.4), Math.sin(a) * s.size * (0.6 + rand() * 0.4)]);
+  }
+  const layer = (scale, color, dx = 0, dy = 0) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    pts.forEach(([x, y], k) => (k ? ctx.lineTo(s.x + dx + x * scale, s.y + dy + y * scale) : ctx.moveTo(s.x + dx + x * scale, s.y + dy + y * scale)));
+    ctx.closePath();
+    ctx.fill();
+  };
+  const desert = def.id === 'saltwind-ridge';
+  layer(1, 'rgba(0,0,0,0.28)', 3, 3);
+  layer(1, desert ? '#a8845a' : '#8a3c20');
+  layer(0.78, desert ? '#b8936a' : '#a14a28');
+  layer(0.55, desert ? '#c9a57b' : '#b55a32');
+  layer(0.3, desert ? '#d6b48a' : '#c46a3d');
 }
 
 function paintStand(ctx, s, time) {
@@ -325,8 +463,8 @@ function paintStand(ctx, s, time) {
   ctx.restore();
 }
 
-/** Night: darken the world, then add lamp pools and neon glow. Call after cars are drawn. */
-export function paintNight(ctx, track, p, view, cars) {
+/** Night, static part (baked into tiles): darken the world, add lamp pools and neon barrier glow. */
+export function paintNightStatic(ctx, track, p, view) {
   ctx.fillStyle = 'rgba(4, 6, 22, 0.42)';
   ctx.fillRect(view.minX, view.minY, view.maxX - view.minX, view.maxY - view.minY);
   ctx.globalCompositeOperation = 'lighter';
@@ -343,6 +481,12 @@ export function paintNight(ctx, track, p, view, cars) {
   ctx.stroke(p.wallLeft);
   ctx.strokeStyle = 'rgba(42, 245, 255, 0.35)';
   ctx.stroke(p.wallRight);
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+/** Night, per frame: headlight beams ahead of every car. */
+export function paintHeadlights(ctx, cars) {
+  ctx.globalCompositeOperation = 'lighter';
   for (const car of cars) {
     const c = Math.cos(car.heading), s = Math.sin(car.heading);
     const fx = car.x + c * car.stats.length * 0.5, fy = car.y + s * car.stats.length * 0.5;

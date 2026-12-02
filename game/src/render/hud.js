@@ -9,12 +9,14 @@ import { liveGaps } from '../race/raceDirector.js';
 import { TELEMETRY_HISTORY } from '../race/telemetry.js';
 import { panel, text, chip, lineGraph, roundRectPath } from '../ui/widgets.js';
 import { drawTrackOutline, drawMapCars } from './minimap.js';
+import { nextCorner } from '../race/cornerAdvisor.js';
 
 /** Draw the whole HUD in layout space W x H. */
 export function drawHud(ctx, race, W, H, time) {
   drawTimingTower(ctx, race, 16, 16);
   drawLapBox(ctx, race, W / 2, 14);
   drawMap(ctx, race, W - 276, 16, 260, 196, time);
+  drawCornerAdvisor(ctx, race, W - 276, 220, 260, 98, time);
   drawSpeedo(ctx, race, W - 150, H - 128);
   drawTelemetry(ctx, race, 16, H - 176, 400, 160);
   if (race.phase === 'countdown') drawStartLights(ctx, race, W / 2, 150);
@@ -121,6 +123,48 @@ function drawMap(ctx, race, x, y, w, h, time) {
   text(ctx, race.track.def.surface.toUpperCase(), x + w - 10, y + 16, { size: 10, weight: 800, color: UI.dim, align: 'right', spacing: 1 });
 }
 
+/** NEXT TURN: corner number, kind and direction, distance, target speed, braking-point bar. */
+function drawCornerAdvisor(ctx, race, x, y, w, h, time) {
+  const info = nextCorner(race, race.player);
+  if (!info) return;
+  const speed = Math.abs(race.player.u);
+  panel(ctx, x, y, w, h, { accent: info.brakeNow ? UI.bad : UI.accent2 });
+  text(ctx, 'NEXT TURN', x + 12, y + 22, { size: 10, weight: 800, color: UI.dim, spacing: 2 });
+  text(ctx, `T${info.corner.number}`, x + 12, y + 56, { size: 30, weight: 900 });
+  // direction arrow
+  const ax = x + 92, ay = y + 44, d = info.corner.dir;
+  ctx.strokeStyle = UI.accent2;
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(ax, ay + 12);
+  ctx.lineTo(ax, ay - 2);
+  ctx.quadraticCurveTo(ax, ay - 10, ax + d * 10, ay - 10);
+  ctx.stroke();
+  ctx.fillStyle = UI.accent2;
+  ctx.beginPath();
+  ctx.moveTo(ax + d * 16, ay - 10);
+  ctx.lineTo(ax + d * 8, ay - 16);
+  ctx.lineTo(ax + d * 8, ay - 4);
+  ctx.fill();
+  text(ctx, `${info.severity} ${info.direction}`, x + 112, y + 22, { size: 11, weight: 800, color: UI.text, spacing: 1 });
+  text(ctx, `${Math.round(info.distance)} m`, x + 112, y + 44, { size: 16, weight: 900, mono: true });
+  text(ctx, `${Math.round(info.target * KMH)} km/h`, x + w - 12, y + 44, { size: 13, weight: 800, align: 'right', color: info.brakeNow ? UI.bad : UI.good, mono: true });
+  // bar: braking point vs distance to the turn
+  const bx = x + 12, by = y + 66, bw = w - 24;
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  ctx.fillRect(bx, by, bw, 8);
+  const range = 220;
+  const dist = Math.min(range, info.distance), brakeAt = Math.min(range, info.brakingDistance + 12);
+  ctx.fillStyle = 'rgba(255,77,94,0.45)';
+  ctx.fillRect(bx, by, (bw * brakeAt) / range, 8);
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(bx + (bw * dist) / range - 1.5, by - 3, 3, 14);
+  if (info.brakeNow && Math.sin(time * 18) > -0.3) chip(ctx, 'BRAKE', x + w - 66, y + 8, UI.bad, { size: 11, ink: '#fff' });
+  else if (speed < info.target - 4 && info.distance < 120) text(ctx, 'FLAT OUT', x + w - 12, y + 22, { size: 10, weight: 800, align: 'right', color: UI.good });
+  text(ctx, '150 · 100 · 50 m boards', x + 12, y + 88, { size: 9, color: UI.dim });
+}
+
 function drawSpeedo(ctx, race, cx, cy) {
   const car = race.player;
   const speed = Math.hypot(car.u, car.v) * KMH;
@@ -172,11 +216,18 @@ function drawSpeedo(ctx, race, cx, cy) {
   }
   // boost tank
   const cap = car.stats.boostCap ?? 1;
-  text(ctx, 'BOOST', cx - 50, cy + 70, { size: 9, weight: 800, color: UI.dim, spacing: 1 });
+  text(ctx, 'BOOST', cx - 56, cy + 70, { size: 9, weight: 800, color: UI.dim, spacing: 1 });
   ctx.fillStyle = 'rgba(255,255,255,0.1)';
-  ctx.fillRect(cx - 12, cy + 63, 62, 7);
+  ctx.fillRect(cx - 6, cy + 63, 56, 7);
   ctx.fillStyle = car.boosting ? '#7fd8ff' : '#3fb6ff';
-  ctx.fillRect(cx - 12, cy + 63, (62 * car.boostTank) / Math.max(cap, 0.01), 7);
+  ctx.fillRect(cx - 6, cy + 63, (56 * car.boostTank) / Math.max(cap, 0.01), 7);
+  text(ctx, 'DAMAGE', cx - 56, cy + 84, { size: 9, weight: 800, color: UI.dim, spacing: 1 });
+  ctx.fillStyle = 'rgba(255,255,255,0.1)';
+  ctx.fillRect(cx - 6, cy + 77, 56, 7);
+  ctx.fillStyle = car.damage > 0.5 ? UI.bad : car.damage > 0.2 ? UI.accent2 : UI.good;
+  ctx.fillRect(cx - 6, cy + 77, 56 * Math.max(0.03, car.damage), 7);
+  if (car.draft > 0.25) chip(ctx, `SLIPSTREAM ${Math.round(car.draft * 100)}%`, cx - 70, cy - 150, UI.cool, { size: 12 });
+  if (car.boosting) chip(ctx, 'BOOST', cx + 20, cy - 178, '#7fd8ff', { size: 12 });
 }
 
 function drawTelemetry(ctx, race, x, y, w, h) {

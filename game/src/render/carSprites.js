@@ -164,6 +164,26 @@ export function drawCar(ctx, car, livery, opts = {}) {
   ctx.save();
   ctx.translate(car.x, car.y);
   ctx.rotate(car.heading);
+  // motion trail: fading afterimages of the body, longer the faster the car goes
+  const speed = Math.hypot(car.u ?? 0, car.v ?? 0);
+  if (speed > 20) {
+    const stretch = (speed - 20) * 0.03;
+    for (let k = 3; k >= 1; k--) {
+      ctx.fillStyle = livery.color;
+      ctx.globalAlpha = 0.09 * (4 - k) / 3 + 0.03;
+      roundRect(ctx, -L / 2 - stretch * k, -W * 0.42, L * 0.9, W * 0.84, 0.5);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    if (opts.night) {
+      ctx.strokeStyle = 'rgba(255, 40, 40, 0.5)';
+      ctx.lineWidth = 0.2;
+      ctx.beginPath();
+      ctx.moveTo(-L / 2, -W * 0.25); ctx.lineTo(-L / 2 - speed * 0.2, -W * 0.25);
+      ctx.moveTo(-L / 2, W * 0.25); ctx.lineTo(-L / 2 - speed * 0.2, W * 0.25);
+      ctx.stroke();
+    }
+  }
   // shadow
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
   roundRect(ctx, -L / 2 + 0.35, -W / 2 + 0.35, L, W, 0.5);

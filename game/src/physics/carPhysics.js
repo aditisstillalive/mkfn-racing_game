@@ -24,6 +24,8 @@ export function createCar(id, stats, livery, x, y, heading) {
     u: 0, v: 0, yawRate: 0, steer: 0,
     throttle: 0, brake: 0, handbrake: false, boosting: false, boostTank: 0.6,
     onAsphalt: true, slip: 0, skidding: false, scrape: 0, contact: 0, offroadDust: 0,
+    draft: 0,   // 0..1, slipstream from a car close ahead (set by the race director)
+    damage: 0,  // 0..1, from barrier hits and contact; costs top speed
     trackIndex: -1, lateral: 0, lapDistance: 0,
     gForceX: 0, gForceY: 0,
   };
@@ -91,7 +93,7 @@ export function stepCar(car, input, track, dt) {
   car.boostTank = Math.min(st.boostCap ?? 1, car.boostTank + (BOOST_REFILL + Math.abs(car.v) * DRIFT_CHARGE) * dt);
 
   // Longitudinal: engine falls off toward top speed; brakes; drag; run-off drag.
-  const top = st.topSpeed * (car.boosting ? 1.12 : 1);
+  const top = st.topSpeed * (car.boosting ? 1.12 : 1) * (1 + 0.05 * car.draft) * (1 - 0.12 * car.damage);
   const ratio = clamp(car.u / top, 0, 1.2);
   const wheelspin = Math.min(1, (car.onAsphalt ? traction : offGrip) / 0.95);
   const engine = st.accel * wheelspin * (car.boosting ? 1.55 : 1) * (1 - ratio * ratio);
@@ -102,7 +104,7 @@ export function stepCar(car, input, track, dt) {
     else car.u = Math.max(-9, car.u - 5 * input.brake * dt);
   }
   if (input.handbrake) car.u = approach(car.u, 0, 3.5 * dt);
-  const coast = 0.35 + 0.00055 * car.u * car.u / (st.aero ?? 1) + offDrag * Math.abs(car.u) * 4;
+  const coast = 0.35 + (0.00055 * car.u * car.u * (1 - 0.45 * car.draft)) / (st.aero ?? 1) + offDrag * Math.abs(car.u) * 4;
   car.u = approach(car.u, 0, coast * dt);
 
   // Steering and yaw.
@@ -168,6 +170,7 @@ function hitBarrier(car, track) {
     vx *= keep; vy *= keep;
     setWorldVelocity(car, vx, vy);
     car.scrape = Math.min(1.5, car.scrape + 0.25 + vn * 0.08);
+    car.damage = Math.min(1, car.damage + vn * 0.0035);
     car.yawRate *= 0.6;
   } else {
     car.scrape = Math.min(1.5, car.scrape + 0.05);

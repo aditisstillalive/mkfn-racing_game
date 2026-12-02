@@ -41,6 +41,8 @@ export function resolveCarContacts(cars) {
             setWorldVelocity(a, va.vx - (impulse / ma) * nx, va.vy - (impulse / ma) * ny);
             setWorldVelocity(b, vb.vx + (impulse / mb) * nx, vb.vy + (impulse / mb) * ny);
             a.contact = b.contact = Math.min(1, -rel * 0.12 + 0.2);
+            a.damage = Math.min(1, a.damage - rel * 0.002);
+            b.damage = Math.min(1, b.damage - rel * 0.002);
             contacts.push({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, force: -rel });
           }
         }
