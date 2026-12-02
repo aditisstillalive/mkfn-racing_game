@@ -27,7 +27,7 @@ export const CAR_CLASSES = [
     kind: 'Muscle coupe',
     shape: 'muscle',
     length: 5.0, width: 2.1,
-    topSpeed: 82, accel: 9.6, brake: 12.5, grip: 0.9, drift: 0.7, mass: 1.25, offroad: 0.55,
+    topSpeed: 92, accel: 11, brake: 13, grip: 1.05, drift: 0.7, mass: 1.25, offroad: 0.55,
     blurb: 'Huge straight-line pace, heavy on the brakes.',
   },
   {
@@ -36,7 +36,7 @@ export const CAR_CLASSES = [
     kind: 'Open-wheeler',
     shape: 'open',
     length: 4.8, width: 1.9,
-    topSpeed: 80, accel: 9.4, brake: 17, grip: 1.2, drift: 0.2, mass: 0.75, offroad: 0.35,
+    topSpeed: 67, accel: 9.0, brake: 17, grip: 1.12, drift: 0.2, mass: 0.75, offroad: 0.3,
     blurb: 'Brakes late, corners flat; hates the grass.',
   },
   {
@@ -45,7 +45,7 @@ export const CAR_CLASSES = [
     kind: 'Desert buggy',
     shape: 'buggy',
     length: 4.0, width: 2.15,
-    topSpeed: 60, accel: 10.0, brake: 13, grip: 0.92, drift: 0.75, mass: 0.95, offroad: 1.0,
+    topSpeed: 64, accel: 10.8, brake: 13.5, grip: 0.94, drift: 0.75, mass: 0.95, offroad: 1.0,
     blurb: 'Slow on tarmac, untouchable on dirt and snow.',
   },
 ];

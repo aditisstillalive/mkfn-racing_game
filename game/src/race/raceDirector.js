@@ -11,6 +11,7 @@ import { updateTiming, gapBetween } from './lapTiming.js';
 import { recordTelemetry, closeTelemetryLap } from './telemetry.js';
 import { updateSlipstream } from './slipstream.js';
 import { recordGhost, closeGhostLap } from './ghostLap.js';
+import { isWrongWay } from './recovery.js';
 
 const HOLD = { throttle: 0, brake: 0, steer: 0, handbrake: true, boost: false };
 const COOLDOWN = { throttle: 0.25, brake: 0, steer: 0, handbrake: false, boost: false };
@@ -72,6 +73,11 @@ export function stepRace(race, playerInput, dt) {
     for (const ev of events) handleTimingEvent(race, i, ev);
   }
   if (race.started) updateOrder(race);
+  // wrong-way warning for the player
+  if (race.started && !playerTiming.finished && isWrongWay(race, race.player)) {
+    race.wrongWay = (race.wrongWay ?? 0) + dt;
+    if (race.wrongWay > 1.2 && !race.messages.some((m) => m.text === 'WRONG WAY' && m.until > race.clock)) announce(race, 'WRONG WAY', '#ff4d5e', 1.5);
+  } else race.wrongWay = 0;
   recordTelemetry(race.telemetry, race.player, race.tick);
   if (race.started) {
     race.playerLapTick++;

@@ -40,6 +40,23 @@ export function effectiveStats(carId, upgrades = {}) {
   return st;
 }
 
+const idealCache = new Map();
+
+/** Theoretical lap (s) for a stock class on a circuit, from its speed profile along the racing line. */
+export function idealLapTime(trackId, carId) {
+  const key = `${trackId}/${carId}`;
+  if (!idealCache.has(key)) {
+    const { track, line } = getCircuit(trackId);
+    const st = effectiveStats(carId);
+    const grip = classGripOn(st, track.def) * surfaceTraction(st, track.def);
+    const v = speedProfile(track, line, grip, st.brake * Math.min(1, grip + 0.2), st.topSpeed);
+    let t = 0;
+    for (let i = 0; i < track.count; i++) t += track.spacing / Math.max(v[i], 1);
+    idealCache.set(key, t);
+  }
+  return idealCache.get(key);
+}
+
 /**
  * A new race. options: { trackId, carId, upgrades, laps, gridSlot, aiPace, playerIsAI, seed }.
  */

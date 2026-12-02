@@ -6,6 +6,7 @@ import { TRACKS } from './data/tracks.js';
 import { CAR_CLASSES } from './data/cars.js';
 import { CUPS } from './data/career.js';
 import { createRace } from './race/raceSetup.js';
+import { resetToTrack } from './race/recovery.js';
 import { stepRace } from './race/raceDirector.js';
 import { createCamera, followCar } from './render/camera.js';
 import { createEffects, emitRaceEffects, emitConfetti } from './render/effects.js';
@@ -151,6 +152,7 @@ function handleKeys(keys) {
       if (k === 'Escape' || k === 'KeyP') app.paused = !app.paused;
       if (app.paused && k === 'KeyQ') act('quit');
       if (app.paused && k === 'KeyR') act('retry');
+      else if (!app.paused && (k === 'KeyR' || k === 'Backspace') && app.race.started) resetToTrack(app.race, app.race.player);
     } else if (app.screen === 'results') {
       if (k === 'Enter' || k === 'Space') act('continue');
       if (k === 'KeyR') act('retry');

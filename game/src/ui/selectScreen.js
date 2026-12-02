@@ -5,11 +5,16 @@ import { UI, KMH } from '../config.js';
 import { TRACKS } from '../data/tracks.js';
 import { CAR_CLASSES } from '../data/cars.js';
 import { PLAYER_LIVERY } from '../data/drivers.js';
-import { getCircuit } from '../race/raceSetup.js';
+import { getCircuit, idealLapTime } from '../race/raceSetup.js';
 import { formatTime } from '../core/mathUtil.js';
 import { panel, text, button, chip, statBar } from './widgets.js';
 import { drawTrackOutline } from '../render/minimap.js';
 import { drawCarIcon } from '../render/carSprites.js';
+
+/** The stock class with the quickest theoretical lap on a circuit. */
+export function fastestClassOn(trackId) {
+  return CAR_CLASSES.reduce((best, c) => (idealLapTime(trackId, c.id) < idealLapTime(trackId, best.id) ? c : best));
+}
 
 /** Normalised class ratings for bars (0..1). */
 export function carRatings(c) {
@@ -41,8 +46,8 @@ export function drawSelect(ctx, W, H, app, time) {
     panel(ctx, x, y, cw, ch, { fill: selected ? 'rgba(255,90,31,0.16)' : 'rgba(16,20,30,0.92)', edge: selected ? UI.accent : UI.panelEdge, accent: selected ? UI.accent : null });
     const { track } = getCircuit(def.id);
     ctx.fillStyle = def.palette.ground;
-    ctx.fillRect(x + 8, y + 52, cw - 16, 150);
-    drawTrackOutline(ctx, track, x + 8, y + 52, cw - 16, 150, { width: 5, color: def.night ?'#7ef9ff' : '#f4f1ea', sectors: true, corners: true, pad: 16 });
+    ctx.fillRect(x + 8, y + 52, cw - 16, 132);
+    drawTrackOutline(ctx, track, x + 8, y + 52, cw - 16, 132, { width: 5, color: def.night ?'#7ef9ff' : '#f4f1ea', sectors: true, corners: true, pad: 16 });
     text(ctx, def.name.toUpperCase(), x + 12, y + 26, { size: 16, weight: 900, spacing: 1 });
     text(ctx, def.region, x + 12, y + 44, { size: 12, color: UI.dim });
     const rows = [
@@ -51,10 +56,11 @@ export function drawSelect(ctx, W, H, app, time) {
       ['SURFACE', def.surface],
       ['GRIP', `${Math.round(def.grip * 100)}%`],
       ['RECORD', formatTime(app.career.records[def.id] ?? 0)],
+      ['FASTEST CLASS', fastestClassOn(def.id).name],
     ];
     rows.forEach(([k, v], r) => {
-      text(ctx, k, x + 12, y + 226 + r * 19, { size: 11, color: UI.dim, weight: 700, spacing: 1 });
-      text(ctx, v, x + cw - 12, y + 226 + r * 19, { size: 12, weight: 800, align: 'right', mono: k === 'RECORD' });
+      text(ctx, k, x + 12, y + 204 + r * 19, { size: 11, color: UI.dim, weight: 700, spacing: 1 });
+      text(ctx, v, x + cw - 12, y + 204 + r * 19, { size: 12, weight: 800, align: 'right', mono: k === 'RECORD', color: k === 'FASTEST CLASS' ? UI.accent2 : UI.text });
     });
     if (def.night) chip(ctx, 'NIGHT', x + cw - 62, y + 10, '#7ef9ff', { size: 10 });
     button(ctx, '', x, y, cw, ch, { action: `track:${i}`, invisible: true });
@@ -71,7 +77,8 @@ export function drawSelect(ctx, W, H, app, time) {
     const bob = selected ? Math.sin(time * 3) * 2 : 0;
     drawCarIcon(ctx, c, selected ? PLAYER_LIVERY : { color: '#b8bfcc', trim: '#30343e', number: i + 1 }, kx + 83, y + kh / 2 + bob, 120, -Math.PI / 2 + Math.PI / 2);
     text(ctx, c.name.toUpperCase(), kx + 172, y + 24, { size: 16, weight: 900, spacing: 1 });
-    text(ctx, `${c.kind} · ${Math.round(c.topSpeed * KMH)} km/h`, kx + 172, y + 41, { size: 11, color: UI.dim });
+    const home = TRACKS.filter((t) => fastestClassOn(t.id).id === c.id).map((t) => t.name.split(' ')[0]);
+    text(ctx, `${c.kind} · ${Math.round(c.topSpeed * KMH)} km/h · ${home.length ? `best on ${home.slice(0, 2).join(', ')}${home.length > 2 ? ` +${home.length - 2}` : ''}` : 'all-rounder'}`, kx + 172, y + 41, { size: 11, color: UI.dim });
     const ratings = carRatings(c);
     ratings.forEach(([label, v, color], r) => {
       const col = r % 2, row = Math.floor(r / 2);
