@@ -1,5 +1,4 @@
-// The five KERBFIRE car classes. Each plays differently (power, grip, braking, drift, weight, off-road
-// tolerance) and has its own top-down silhouette, drawn by render/carSprites.js from `shape`.
+// The five car classes: power, grip, braking, drift, weight, off-road tolerance and silhouette.
 
 export const CAR_CLASSES = [
   {

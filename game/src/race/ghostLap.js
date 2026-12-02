@@ -1,5 +1,4 @@
-// Time-trial ghost: records the player's line every few steps through each lap and keeps the fastest
-// lap as a translucent ghost car that replays alongside the next attempts.
+// Time-trial ghost: records each lap's line and replays the fastest as a translucent car.
 
 const EVERY = 4; // record one pose per this many simulation steps
 

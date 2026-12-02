@@ -1,7 +1,6 @@
-// Circuit and car selection: six circuit cards drawn from the real track geometry (sectors, numbered
-// turns, length, surface grip, your record) and five car classes with their silhouettes and stat bars.
+// Circuit and car select: six circuit cards from real geometry and five car classes with stats.
 
-import { UI, KMH } from '../config.js';
+import { UI, KMH, GRID_SIZE, TRIAL_LAPS } from '../config.js';
 import { TRACKS } from '../data/tracks.js';
 import { CAR_CLASSES } from '../data/cars.js';
 import { PLAYER_LIVERY } from '../data/drivers.js';
@@ -10,6 +9,7 @@ import { formatTime } from '../core/mathUtil.js';
 import { panel, text, button, chip, statBar } from './widgets.js';
 import { drawTrackOutline } from '../render/minimap.js';
 import { drawCarIcon } from '../render/carSprites.js';
+import { box, line, pen } from '../core/paint.js';
 
 /** The stock class with the quickest theoretical lap on a circuit. */
 export function fastestClassOn(trackId) {
@@ -29,14 +29,16 @@ export function carRatings(c) {
 }
 
 export function drawSelect(ctx, W, H, app, time) {
-  ctx.fillStyle = '#0b0e16';
-  ctx.fillRect(0, 0, W, H);
+  box(ctx, '#0b0e16', 0, 0, W, H);
   drawBackdropGrid(ctx, W, H);
-  const title = app.mode === 'trial' ? 'TIME TRIAL' : app.mode === 'cup' ? 'CHAMPIONSHIP' : 'QUICK RACE';
-  text(ctx, title, 24, 46, { size: 30, weight: 900, spacing: 3 });
-  let cx = 300;
-  for (const label of [`${TRACKS.length} CIRCUITS`, `${CAR_CLASSES.length} CAR CLASSES`, '8-CAR GRID', `${app.laps} LAPS`]) cx += chip(ctx, label, cx, 24, UI.accent2) + 8;
-  text(ctx, '←→ circuit · ↑↓ car · ENTER race · ESC back', W - 24, 44, { size: 13, color: UI.dim, align: 'right' });
+  // mode strip: the same circuits and cars race an 8-car grid or a solo lap against your ghost
+  const trial = app.mode === 'trial';
+  button(ctx, 'QUICK RACE', 20, 16, 180, 42, { action: 'mode:quick', active: !trial, size: 16 });
+  button(ctx, 'TIME TRIAL / GHOST', 206, 16, 230, 42, { action: 'mode:trial', active: trial, size: 16 });
+  let cx = 452;
+  const scope = [`${TRACKS.length} CIRCUITS`, `${CAR_CLASSES.length} CAR CLASSES`, trial ? 'SOLO + GHOST' : `${GRID_SIZE}-CAR GRID`, `${trial ? TRIAL_LAPS : app.laps} LAPS`];
+  for (const label of scope) cx += chip(ctx, label, cx, 26, UI.accent2) + 8;
+  text(ctx, '←→ circuit · ↑↓ car · M mode · ENTER race', W - 24, 44, { size: 13, color: UI.dim, align: 'right' });
 
   // circuit cards: 3 x 2
   const cw = 246, ch = 320, gx = 20, gy = 70;
@@ -45,9 +47,8 @@ export function drawSelect(ctx, W, H, app, time) {
     const selected = i === app.trackIndex;
     panel(ctx, x, y, cw, ch, { fill: selected ? 'rgba(255,90,31,0.16)' : 'rgba(16,20,30,0.92)', edge: selected ? UI.accent : UI.panelEdge, accent: selected ? UI.accent : null });
     const { track } = getCircuit(def.id);
-    ctx.fillStyle = def.palette.ground;
-    ctx.fillRect(x + 8, y + 52, cw - 16, 132);
-    drawTrackOutline(ctx, track, x + 8, y + 52, cw - 16, 132, { width: 5, color: def.night ?'#7ef9ff' : '#f4f1ea', sectors: true, corners: true, pad: 16 });
+    box(ctx, def.palette.ground, x + 8, y + 52, cw - 16, 132);
+    drawTrackOutline(ctx, track, x + 8, y + 52, cw - 16, 132, { width: 5, color: def.night ?'#7ef9ff' : '#f4f1ea', sectors: true, corners: true, pad: 20 });
     text(ctx, def.name.toUpperCase(), x + 12, y + 26, { size: 16, weight: 900, spacing: 1 });
     text(ctx, def.region, x + 12, y + 44, { size: 12, color: UI.dim });
     const rows = [
@@ -72,13 +73,13 @@ export function drawSelect(ctx, W, H, app, time) {
     const y = 70 + i * (kh + 6);
     const selected = i === app.carIndex;
     panel(ctx, kx, y, kw, kh, { fill: selected ? 'rgba(255,90,31,0.16)' : 'rgba(16,20,30,0.92)', edge: selected ? UI.accent : UI.panelEdge });
-    ctx.fillStyle = 'rgba(255,255,255,0.04)';
-    ctx.fillRect(kx + 8, y + 8, 150, kh - 16);
+    box(ctx, 'rgba(255,255,255,0.04)', kx + 8, y + 8, 150, kh - 16);
     const bob = selected ? Math.sin(time * 3) * 2 : 0;
     drawCarIcon(ctx, c, selected ? PLAYER_LIVERY : { color: '#b8bfcc', trim: '#30343e', number: i + 1 }, kx + 83, y + kh / 2 + bob, 120, -Math.PI / 2 + Math.PI / 2);
     text(ctx, c.name.toUpperCase(), kx + 172, y + 24, { size: 16, weight: 900, spacing: 1 });
     const home = TRACKS.filter((t) => fastestClassOn(t.id).id === c.id).map((t) => t.name.split(' ')[0]);
-    text(ctx, `${c.kind} · ${Math.round(c.topSpeed * KMH)} km/h · ${home.length ? `best on ${home.slice(0, 2).join(', ')}${home.length > 2 ? ` +${home.length - 2}` : ''}` : 'all-rounder'}`, kx + 172, y + 41, { size: 11, color: UI.dim });
+    const best = home.length === 1 ? `fastest on ${home[0]}` : home.length ? `fastest on ${home.length} circuits` : 'all-rounder';
+    text(ctx, `${c.kind} · ${Math.round(c.topSpeed * KMH)} km/h · ${best}`, kx + 172, y + 41, { size: 11, color: UI.dim });
     const ratings = carRatings(c);
     ratings.forEach(([label, v, color], r) => {
       const col = r % 2, row = Math.floor(r / 2);
@@ -94,18 +95,11 @@ export function drawSelect(ctx, W, H, app, time) {
 }
 
 export function drawBackdropGrid(ctx, W, H) {
-  ctx.strokeStyle = 'rgba(255,255,255,0.035)';
-  ctx.lineWidth = 1;
+  pen(ctx, 'rgba(255,255,255,0.035)', 1);
   for (let x = 0; x < W; x += 40) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, H);
-    ctx.stroke();
+    line(ctx, x, 0, x, H);
   }
   for (let y = 0; y < H; y += 40) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(W, y);
-    ctx.stroke();
+    line(ctx, 0, y, W, y);
   }
 }

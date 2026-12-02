@@ -1,7 +1,4 @@
-// Rival drivers. Each aims at a point ahead on the racing line (further ahead the faster it goes), brakes
-// to its car's speed profile so it is slowed before the corner rather than in it, picks a lane round a
-// slower car in front, uses boost on straights, and gets a light pace adjustment from the race director
-// so the field stays close. The same brain drives the player's car in the screenshot scenes.
+// Rival drivers: aim along the racing line, brake to the speed profile, pick a lane, boost on straights.
 
 import { clamp, wrapAngle } from '../core/mathUtil.js';
 
@@ -19,10 +16,7 @@ export function createDriverBrain(profile) {
   };
 }
 
-/**
- * Inputs for `car` this step. `race` provides the track, racing-line offsets, the car's speed profile
- * (race.profiles[car.id]) and the field (race.cars).
- */
+/** Driving inputs for `car` this step from the racing line, its speed profile and the field. */
 export function driveWithAI(car, brain, race, dt) {
   const track = race.track;
   const n = track.count;

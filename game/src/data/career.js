@@ -1,5 +1,4 @@
-// Career content: the three championship cups (each a run of circuits) and the six garage upgrade lines,
-// five tiers each. Upgrade effects are multipliers applied to a car class in race/raceSetup.js.
+// Career content: three championship cups and six garage upgrade lines of five tiers.
 
 export const CUPS = [
   { id: 'spark', name: 'Spark Cup', tier: 'Bronze', color: '#cd7f4a', entry: 0, aiPace: 0.94, tracks: ['harbour-hook', 'saltwind-ridge', 'pinewood-ring'] },

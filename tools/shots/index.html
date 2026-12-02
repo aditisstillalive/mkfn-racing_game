@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KERBFIRE screenshot stage</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0e16; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #status { display: none; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<p id="status"></p>
+<!-- the game's main.js builds its state but does not start its loop while KERBFIRE_STILL is set -->
+<script>window.KERBFIRE_STILL = true;</script>
+<script type="module" src="/shots/renderShot.js"></script>
+</body>
+</html>

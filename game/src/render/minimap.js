@@ -1,5 +1,7 @@
-// The circuit map: the whole track outline fitted into a box, with start/finish, sector boundaries,
-// corner numbers and every car as a dot in its livery (the player's pulsing).
+// Circuit map: track outline fitted to a box with sectors, corner numbers and every car as a dot.
+
+import { disc, line, pen } from '../core/paint.js';
+import { clamp } from '../core/mathUtil.js';
 
 /** Transform from world to a w x h box (keeps aspect, centred). */
 export function mapTransform(track, x, y, w, h, pad = 10) {
@@ -20,11 +22,9 @@ export function drawTrackOutline(ctx, track, x, y, w, h, opts = {}) {
     if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
   }
   ctx.closePath();
-  ctx.strokeStyle = opts.casing ?? 'rgba(0,0,0,0.6)';
-  ctx.lineWidth = (opts.width ?? 4) + 3;
+  pen(ctx, opts.casing ?? 'rgba(0,0,0,0.6)', (opts.width ?? 4) + 3);
   ctx.stroke();
-  ctx.strokeStyle = opts.color ?? '#e9e6df';
-  ctx.lineWidth = opts.width ?? 4;
+  pen(ctx, opts.color ?? '#e9e6df', opts.width ?? 4);
   ctx.stroke();
   if (opts.sectors) {
     const colours = ['#ff5a1f', '#ffc23d', '#3fb6ff'];
@@ -45,14 +45,9 @@ export function drawTrackOutline(ctx, track, x, y, w, h, opts = {}) {
   // start/finish tick
   const nx = track.nx[0], ny = track.ny[0];
   const sx = m.px(track.xs[0]), sy = m.py(track.ys[0]);
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(sx - nx * 7, sy - ny * 7);
-  ctx.lineTo(sx + nx * 7, sy + ny * 7);
-  ctx.stroke();
-  ctx.strokeStyle = '#111';
-  ctx.lineWidth = 1.5;
+  pen(ctx, '#ffffff', 3);
+  line(ctx, sx - nx * 7, sy - ny * 7, sx + nx * 7, sy + ny * 7);
+  pen(ctx, '#111', 1.5);
   ctx.setLineDash([2, 2]);
   ctx.stroke();
   ctx.setLineDash([]);
@@ -60,14 +55,17 @@ export function drawTrackOutline(ctx, track, x, y, w, h, opts = {}) {
     ctx.font = '700 9px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    // each badge goes outside its bend if that is clear of the box edge and the other badges, else further out or inside
+    const placed = [];
     for (const c of track.corners) {
       const i = c.apex;
-      const off = -c.dir * 16 / m.k;
-      const cx = m.px(track.xs[i] + track.nx[i] * off), cy = m.py(track.ys[i] + track.ny[i] * off);
-      ctx.fillStyle = 'rgba(0,0,0,0.55)';
-      ctx.beginPath();
-      ctx.arc(cx, cy, 6.5, 0, Math.PI * 2);
-      ctx.fill();
+      const spots = [[-c.dir, 16], [-c.dir, 26], [c.dir, 16], [c.dir, 26]].map(([side, d]) => {
+        const off = (side * d) / m.k;
+        return [clamp(m.px(track.xs[i] + track.nx[i] * off), x + 7, x + w - 7), clamp(m.py(track.ys[i] + track.ny[i] * off), y + 7, y + h - 7)];
+      });
+      const [cx, cy] = spots.find(([sx, sy]) => placed.every(([px, py]) => Math.hypot(px - sx, py - sy) > 14)) ?? spots[0];
+      placed.push([cx, cy]);
+      disc(ctx, 'rgba(0,0,0,0.55)', cx, cy, 6.5);
       ctx.fillStyle = '#cfd6e4';
       ctx.fillText(String(c.number), cx, cy + 0.5);
     }
@@ -82,19 +80,12 @@ export function drawMapCars(ctx, m, race, time) {
     const x = m.px(car.x), y = m.py(car.y);
     if (d.isPlayer) {
       const pulse = 7 + Math.sin(time * 6) * 2;
-      ctx.strokeStyle = 'rgba(255, 210, 60, 0.9)';
-      ctx.lineWidth = 2;
+      pen(ctx, 'rgba(255, 210, 60, 0.9)', 2);
       ctx.beginPath();
       ctx.arc(x, y, pulse, 0, Math.PI * 2);
       ctx.stroke();
     }
-    ctx.fillStyle = '#0b0d12';
-    ctx.beginPath();
-    ctx.arc(x, y, d.isPlayer ? 5.5 : 4.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = d.color;
-    ctx.beginPath();
-    ctx.arc(x, y, d.isPlayer ? 4 : 3.2, 0, Math.PI * 2);
-    ctx.fill();
+    disc(ctx, '#0b0d12', x, y, d.isPlayer ? 5.5 : 4.5);
+    disc(ctx, d.color, x, y, d.isPlayer ? 4 : 3.2);
   });
 }

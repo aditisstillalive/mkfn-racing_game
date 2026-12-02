@@ -1,6 +1,4 @@
-// Corner advisor: the next corner ahead of a car, how far it is, how slow the car's own speed profile
-// says to take it, and where the braking point is. The HUD turns this into the "NEXT TURN" panel that
-// flashes BRAKE as you reach the marker, which teaches braking early instead of in the corner.
+// Corner advisor: next corner, its distance, target speed and braking point for the NEXT TURN panel.
 
 /** Next corner info for `car`, or null on a track without corners. */
 export function nextCorner(race, car) {

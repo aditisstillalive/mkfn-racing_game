@@ -36,6 +36,9 @@ const caps: DossierCaps = {
   game_max_bytes: 50331648,
   game_path_max_bytes: 1000,
 };
+/** Text headroom kept under the cap, so a small fix cannot push the last source file out of the dossier. */
+const TEXT_HEADROOM = 2048;
+
 try {
   const dossier = buildDossier(out, caps);
   writeFileSync(join(out, 'dossier.json'), dossier);
@@ -48,23 +51,24 @@ try {
   process.exitCode = 1;
 }
 
-/** Print the dossier's size against the gate's caps and the source text budget, so a pass that grows the game shows it. */
-function reportDossier(dossier: string): void {
-  const bytes = Buffer.byteLength(dossier);
+/**
+ * Print the dossier's size and its real text size, measured by building the dossier again with no text cap. Fails the
+ * run (exit 1) if the shipped text was cut or sits within TEXT_HEADROOM of the cap.
+ */
+function reportDossier(dossier: Uint8Array | string): void {
+  const decode = (d: Uint8Array | string): { text: string } => JSON.parse(typeof d === 'string' ? d : new TextDecoder().decode(d));
+  const shipped = decode(dossier).text;
+  const full = decode(buildDossier(out, { ...caps, text_max_bytes: 1 << 30 })).text;
+  const fullBytes = Buffer.byteLength(full);
   const shots = readdirSync(join(out, 'screenshots')).filter((n) => !n.startsWith('.')).sort();
-  const sources: string[] = [];
-  const walk = (dir: string, rel: string): void => {
-    for (const e of readdirSync(dir, { withFileTypes: true })) {
-      const path = rel ? `${rel}/${e.name}` : e.name;
-      if (e.isDirectory()) walk(join(dir, e.name), path);
-      else if (/\.(html|js|mjs|css|json)$/.test(e.name)) sources.push(path);
-    }
-  };
-  walk(join(out, 'game'), '');
-  const textBytes = sources.reduce((sum, p) => sum + lstatSync(join(out, 'game', p)).size, 0);
-  console.log(`KERBFIRE dossier: ${(bytes / 1024).toFixed(0)} KiB of ${(DOSSIER_MAX_BYTES / 1024).toFixed(0)} KiB cap`);
+  const files = (full.match(/^### /gm) ?? []).length;
+  console.log(`KERBFIRE dossier: ${(Buffer.byteLength(dossier) / 1024).toFixed(0)} KiB of ${(DOSSIER_MAX_BYTES / 1024).toFixed(0)} KiB cap`);
   console.log(`  screenshots: ${shots.join(', ')}`);
-  console.log(`  source files: ${sources.length}, ${(textBytes / 1024).toFixed(1)} KiB of the ${(caps.text_max_bytes / 1024).toFixed(0)} KiB text budget${textBytes > caps.text_max_bytes ? ' (OVER: the tail is cut)' : ''}`);
+  console.log(`  text: ${fullBytes} bytes from ${files} sources, cap ${caps.text_max_bytes}, headroom ${caps.text_max_bytes - fullBytes}`);
+  if (shipped.includes('[Cut at') || fullBytes > caps.text_max_bytes - TEXT_HEADROOM) {
+    console.error(`dossier text over budget: ${fullBytes} bytes needs to be at most ${caps.text_max_bytes - TEXT_HEADROOM}${shipped.includes('[Cut at') ? ' (the shipped text is cut)' : ''}`);
+    process.exitCode = 1;
+  }
 }
 
 // ---- dossier refusals: this block is the same in every make.fun game and app kit's main.ts ----

@@ -1,9 +1,8 @@
-// Visual feedback that reads without sound: tyre smoke and persistent skid marks when a car slides,
-// dust when it runs wide, sparks on barrier scrapes and car contact, boost flames, finish confetti, and
-// screen-space speed streaks that thicken with speed.
+// Feedback without sound: smoke, skid marks, dust, sparks, slipstream wind, boost flame, confetti, streaks.
 
 import { createRandom } from '../core/random.js';
 import { worldVelocity } from '../physics/carPhysics.js';
+import { disc, line, pen, place } from '../core/paint.js';
 
 const MAX_PARTICLES = 1800;
 const MAX_SKIDS = 6000;
@@ -122,33 +121,17 @@ export function paintParticles(ctx, fx) {
     if (t >= 1) continue;
     if (p.kind === 'smoke' || p.kind === 'dust') {
       const r = p.size * (1 + t * 2.4);
-      ctx.fillStyle = `rgba(${p.kind === 'smoke' ? p.color : hexToRgb(p.color)}, ${(1 - t) * (p.kind === 'smoke' ? 0.26 : 0.4)})`;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-      ctx.fill();
+      disc(ctx, `rgba(${p.kind === 'smoke' ? p.color : hexToRgb(p.color)}, ${(1 - t) * (p.kind === 'smoke' ? 0.26 : 0.4)})`, p.x, p.y, r);
     } else if (p.kind === 'spark') {
-      ctx.strokeStyle = `rgba(255, ${200 - t * 120}, 60, ${1 - t})`;
-      ctx.lineWidth = 0.18;
-      ctx.beginPath();
-      ctx.moveTo(p.x, p.y);
-      ctx.lineTo(p.x - p.vx * 0.04, p.y - p.vy * 0.04);
-      ctx.stroke();
+      pen(ctx, `rgba(255, ${200 - t * 120}, 60, ${1 - t})`, 0.18);
+      line(ctx, p.x, p.y, p.x - p.vx * 0.04, p.y - p.vy * 0.04);
     } else if (p.kind === 'wind') {
-      ctx.strokeStyle = `rgba(235, 245, 255, ${(1 - t) * 0.55})`;
-      ctx.lineWidth = 0.14;
-      ctx.beginPath();
-      ctx.moveTo(p.x, p.y);
-      ctx.lineTo(p.x - p.vx * 0.09, p.y - p.vy * 0.09);
-      ctx.stroke();
+      pen(ctx, `rgba(235, 245, 255, ${(1 - t) * 0.55})`, 0.14);
+      line(ctx, p.x, p.y, p.x - p.vx * 0.09, p.y - p.vy * 0.09);
     } else if (p.kind === 'flame') {
-      ctx.fillStyle = `rgba(${120 + (1 - t) * 135}, ${180 * (1 - t) + 60}, 255, ${(1 - t) * 0.85})`;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size * (1 - t * 0.5), 0, Math.PI * 2);
-      ctx.fill();
+      disc(ctx, `rgba(${120 + (1 - t) * 135}, ${180 * (1 - t) + 60}, 255, ${(1 - t) * 0.85})`, p.x, p.y, p.size * (1 - t * 0.5));
     } else if (p.kind === 'confetti') {
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.spin + p.age * 8);
+      place(ctx, p.x, p.y, p.spin + p.age * 8);
       ctx.fillStyle = p.color;
       ctx.globalAlpha = 1 - t;
       ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
@@ -182,11 +165,7 @@ export function paintSpeedStreaks(ctx, w, h, speed, heading, time) {
     if (edge < 0.5) { x = rand() < 0.5 ? rand() * w * 0.18 : w - rand() * w * 0.18; y = rand() * h; }
     else { y = rand() < 0.5 ? rand() * h * 0.18 : h - rand() * h * 0.18; x = rand() * w; }
     const len = (40 + rand() * 90) * strength;
-    ctx.strokeStyle = `rgba(255, 255, 255, ${0.06 + strength * 0.14 * rand()})`;
-    ctx.lineWidth = 1 + rand() * 1.5;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x - c * len, y - s * len);
-    ctx.stroke();
+    pen(ctx, `rgba(255, 255, 255, ${0.06 + strength * 0.14 * rand()})`, 1 + rand() * 1.5);
+    line(ctx, x, y, x - c * len, y - s * len);
   }
 }

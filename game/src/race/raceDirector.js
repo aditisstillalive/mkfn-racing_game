@@ -1,6 +1,4 @@
-// Runs a race step by step: the five-light start, every car's driver and physics, contacts, timing,
-// running order, the field-closeness band for the AI, race messages and the chequered flag. After the
-// player finishes, the rest of the field is allowed to finish (or is classified by distance).
+// Runs the race: five-light start, drivers, physics, contacts, timing, order, messages, chequered flag.
 
 import { START_LIGHTS, START_LIGHT_INTERVAL, POINTS, PRIZE } from '../config.js';
 import { clamp } from '../core/mathUtil.js';
@@ -139,7 +137,7 @@ export function liveGaps(race) {
     if (i === race.order[0]) return { i, gap: 0, laps: 0 };
     if (t.finished && leader.finished) return { i, gap: t.finishTime - leader.finishTime, laps: 0 };
     const lapsDown = Math.floor((leader.progress - t.progress) / race.track.length);
-    return { i, gap: gapBetween(leader, t), laps: lapsDown };
+    return { i, gap: gapBetween(leader, t, race.time), laps: lapsDown };
   });
 }
 

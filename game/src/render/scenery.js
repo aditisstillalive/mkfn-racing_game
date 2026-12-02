@@ -1,5 +1,4 @@
-// Seeded trackside scenery for a circuit: trees, grandstands along the main straight, billboards, rocks,
-// neon lamps and marshal posts, each placed clear of the barriers. Generated once per track.
+// Seeded trackside scenery per circuit: trees, stands, boards, rocks, buildings, lamps, brake boards.
 
 import { RUNOFF_WIDTH } from '../config.js';
 import { createRandom, hashString, between } from '../core/random.js';

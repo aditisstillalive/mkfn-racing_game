@@ -1,6 +1,4 @@
-// Car-to-car contact. Each body is two circles (nose and tail); overlapping cars are pushed apart in
-// proportion to mass and trade momentum along the contact normal, which is what lets a rival lean on you
-// into a corner. Contacts are reported so effects.js can throw sparks.
+// Car-to-car contact: two circles per car, pushed apart by mass with momentum traded along the normal.
 
 import { worldVelocity, setWorldVelocity } from './carPhysics.js';
 
@@ -43,7 +41,7 @@ export function resolveCarContacts(cars) {
             a.contact = b.contact = Math.min(1, -rel * 0.12 + 0.2);
             a.damage = Math.min(1, a.damage - rel * 0.002);
             b.damage = Math.min(1, b.damage - rel * 0.002);
-            contacts.push({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, force: -rel });
+            contacts.push({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, force: -rel, a, b });
           }
         }
       }

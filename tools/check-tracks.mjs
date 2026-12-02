@@ -1,9 +1,22 @@
 // Validates every circuit: lap length, corner count, and that no two distant parts of the lap overlap.
 import { TRACKS } from '../game/src/data/tracks.js';
-import { buildTrack, closestApproach } from '../game/src/track/trackGeometry.js';
+import { buildTrack } from '../game/src/track/trackGeometry.js';
 import { solveRacingLine, racingLinePath, speedProfile } from '../game/src/track/racingLine.js';
 import { TRACK_WIDTH, RUNOFF_WIDTH } from '../game/src/config.js';
 let bad = 0;
+/** Minimum gap between centre-line samples that are far apart along the lap (catches overlapping layouts). */
+function closestApproach(track) {
+  let min = Infinity;
+  const skip = Math.ceil(80 / track.spacing);
+  for (let i = 0; i < track.count; i += 2) {
+    for (let j = i + skip; j < track.count - (i < skip ? skip - i : 0); j += 2) {
+      const d = Math.hypot(track.xs[i] - track.xs[j], track.ys[i] - track.ys[j]);
+      if (d < min) min = d;
+    }
+  }
+  return min;
+}
+
 for (const def of TRACKS) {
   const t = buildTrack(def);
   const gap = closestApproach(t);

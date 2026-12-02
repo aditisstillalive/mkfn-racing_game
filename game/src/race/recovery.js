@@ -1,5 +1,4 @@
-// Getting a car back into the race: put it on the centre line pointing the right way (R key), and spot a
-// car driving the wrong way round so the HUD can warn about it.
+// Recovery: reset a car onto the centre line (R key) and detect driving the wrong way.
 
 /** Place `car` on the track centre at its current lap position, facing forward and at rest. */
 export function resetToTrack(race, car) {

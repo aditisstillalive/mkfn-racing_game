@@ -1,7 +1,6 @@
 // Small numeric helpers shared by physics, AI and rendering.
 
 export const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
-export const lerp = (a, b, t) => a + (b - a) * t;
 export const sign = (v) => (v < 0 ? -1 : 1);
 
 /** Wrap an angle into (-PI, PI]. */

@@ -1,5 +1,4 @@
-// Seeded pseudo-random numbers (mulberry32), so a race, its scenery and every screenshot replay the same
-// from the same seed.
+// Seeded random numbers (mulberry32) so races, scenery and screenshots replay exactly.
 
 /** A random generator: call it for a float in [0, 1). */
 export function createRandom(seed) {

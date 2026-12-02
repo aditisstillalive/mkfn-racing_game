@@ -1,4 +1,4 @@
-// Regenerates screenshots/ from the game's own ?shot= scenes in headless Chromium at 1280x800, saved as
+// Regenerates screenshots/ from the shot scenes in tools/shots (real simulation frames) in headless Chromium at 1280x800, saved as
 // JPEG under the gate's 256 KiB cap. Serves game/ locally; fails on any page error.
 // Usage: node tools/capture-shots.mjs   (needs playwright; uses ~/.makefun/tools/node_modules if present)
 import http from 'node:http';
@@ -10,18 +10,22 @@ import { fileURLToPath } from 'node:url';
 
 const here = fileURLToPath(new URL('..', import.meta.url));
 const root = resolve(here, 'game');
-const outDir = resolve(here, 'screenshots');
+const shotRoot = resolve(here, 'tools/shots');
+// MKFN_SHOTS / MKFN_SHOTS_OUT swap in another shot list and output folder (for comparing candidate covers)
+const outDir = resolve(process.env.MKFN_SHOTS_OUT ?? join(here, 'screenshots'));
 const require = createRequire(join(homedir(), '.makefun/tools/package.json'));
 const { chromium } = require('playwright');
 
-const SHOTS = JSON.parse(await readFile(join(here, 'shots.json'), 'utf8'));
+const SHOTS = JSON.parse(await readFile(process.env.MKFN_SHOTS ?? join(here, 'shots.json'), 'utf8'));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png' };
 
 const server = http.createServer(async (req, res) => {
   const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^\/+/, '') || 'index.html';
-  const file = resolve(root, path.endsWith('/') ? path + 'index.html' : path);
+  // /shots/ is the staging page in tools/shots; everything else is the shipped game
+  const base = path.startsWith('shots/') ? shotRoot : root;
+  const file = resolve(base, path.startsWith('shots/') ? path.slice(6) || 'index.html' : path);
   try {
-    if (!file.startsWith(root) || !(await stat(file)).isFile()) throw new Error('no');
+    if (!file.startsWith(base) || !(await stat(file)).isFile()) throw new Error('no');
     res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
     res.end(await readFile(file));
   } catch {

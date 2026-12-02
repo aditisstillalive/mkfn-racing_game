@@ -1,6 +1,4 @@
-// Slipstream: a car tucked in close behind another at speed punches a smaller hole in the air, so it
-// gets less drag and a little more top speed. Strength falls off with the gap and with lateral offset,
-// which is what makes a following car able to pull out and pass at the end of a straight.
+// Slipstream: a car close behind another gets less drag and more top speed, fading with gap and offset.
 
 const NEAR = 4;    // metres: closer than this is contact, not draft
 const FAR = 30;    // metres: beyond this there is no tow

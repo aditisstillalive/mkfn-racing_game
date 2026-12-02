@@ -1,10 +1,10 @@
-// Shared tuning constants for KERBFIRE. Units: metres, seconds, radians; speeds in m/s inside the
-// simulation and km/h on screen.
+// Shared tuning constants. Units: metres, seconds, radians; m/s in the sim, km/h on screen.
 
 /** Fixed simulation step: physics, AI and timing all advance by this much. */
 export const STEP = 1 / 120;
 /** Laps in a race unless a mode says otherwise. */
 export const RACE_LAPS = 3;
+export const TRIAL_LAPS = 5;
 /** Cars on the grid: the player plus seven rivals. */
 export const GRID_SIZE = 8;
 /** Gravity, for grip limits. */
@@ -22,8 +22,6 @@ export const KERB_CURVATURE = 1 / 90;
 export const SECTORS = 3;
 /** Distance between timing beacons used for live gaps. */
 export const BEACON_SPACING = 25;
-/** Collision radius of a car body (two circles per car). */
-export const CAR_RADIUS = 1.15;
 /** Pixels per metre at zoom 1 before speed zoom-out. */
 export const BASE_PIXELS_PER_METRE = 11.5;
 /** Start lights: seconds per light, number of lights. */

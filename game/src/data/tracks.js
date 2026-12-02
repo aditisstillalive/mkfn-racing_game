@@ -1,6 +1,4 @@
-// The six original KERBFIRE circuits. Each is a closed loop of control points in metres (driven in list
-// order; the first point is the start/finish line) plus its surface, palette and scenery. trackGeometry.js
-// turns the points into a smooth sampled circuit.
+// The six original circuits: control points in metres (first point = start line), surface, palette, scenery.
 
 export const TRACKS = [
   {

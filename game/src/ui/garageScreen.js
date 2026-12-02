@@ -1,26 +1,22 @@
-// Garage and championship: the car on its turntable with live stat bars (stock vs upgraded), six upgrade
-// lines of five tiers bought with prize money, the three-cup ladder with each cup's circuits, and the
-// current driver standings.
+// Garage: car turntable with stock vs upgraded stats, upgrade lines, cup ladder and standings.
 
 import { UI } from '../config.js';
 import { CUPS, UPGRADES, UPGRADE_TIERS } from '../data/career.js';
 import { CAR_CLASSES, carClassById } from '../data/cars.js';
 import { PLAYER_LIVERY, RIVALS } from '../data/drivers.js';
-import { trackById } from '../data/tracks.js';
 import { effectiveStats, getCircuit } from '../race/raceSetup.js';
 import { nextUpgradeCost, standingsTable } from '../career/careerStore.js';
-import { panel, text, button, chip, statBar, roundRectPath } from './widgets.js';
+import { panel, text, button, chip, statBar } from './widgets.js';
 import { carRatings, drawBackdropGrid } from './selectScreen.js';
 import { drawCarIcon } from '../render/carSprites.js';
 import { drawTrackOutline } from '../render/minimap.js';
+import { box, disc, pen, roundedPath } from '../core/paint.js';
 
 export function drawGarage(ctx, W, H, app, time) {
   const c = app.career;
-  ctx.fillStyle = '#0b0e16';
-  ctx.fillRect(0, 0, W, H);
+  box(ctx, '#0b0e16', 0, 0, W, H);
   drawBackdropGrid(ctx, W, H);
-  text(ctx, 'GARAGE & CHAMPIONSHIP', 24, 46, { size: 26, weight: 900, spacing: 3 });
-  let cx = 440;
+  let cx = 24 + 24 + text(ctx, 'GARAGE & CHAMPIONSHIP', 24, 46, { size: 26, weight: 900, spacing: 3 });
   cx += chip(ctx, `${c.credits.toLocaleString('en-US')} CR`, cx, 24, UI.accent2, { size: 13 }) + 8;
   const owned = UPGRADES.reduce((s, u) => s + (c.upgrades[u.id] ?? 0), 0);
   cx += chip(ctx, `${owned}/${UPGRADES.length * UPGRADE_TIERS} UPGRADES`, cx, 24, UI.good, { size: 13 }) + 8;
@@ -34,8 +30,7 @@ export function drawGarage(ctx, W, H, app, time) {
   text(ctx, `${base.kind} · #${PLAYER_LIVERY.number}`, 38, 122, { size: 12, color: UI.dim });
   const tx = 210, ty = 270;
   for (let r = 120; r > 40; r -= 20) {
-    ctx.strokeStyle = `rgba(255,90,31,${0.05 + (120 - r) / 900})`;
-    ctx.lineWidth = 2;
+    pen(ctx, `rgba(255,90,31,${0.05 + (120 - r) / 900})`, 2);
     ctx.beginPath();
     ctx.ellipse(tx, ty, r * 1.3, r, 0, 0, Math.PI * 2);
     ctx.stroke();
@@ -63,15 +58,14 @@ export function drawGarage(ctx, W, H, app, time) {
     const tier = c.upgrades[u.id] ?? 0;
     const sel = app.garageIndex === i;
     panel(ctx, ux + 12, y, uw - 24, 86, { fill: sel ? 'rgba(255,194,61,0.12)' : 'rgba(255,255,255,0.03)', edge: sel ? UI.accent2 : UI.panelEdge, r: 6 });
-    ctx.fillStyle = u.color;
-    ctx.fillRect(ux + 12, y, 4, 86);
+    box(ctx, u.color, ux + 12, y, 4, 86);
     text(ctx, u.name.toUpperCase(), ux + 28, y + 26, { size: 15, weight: 900, spacing: 1 });
     const effect = u.stat === 'boost' ? `+${Math.round(u.perTier * 100)}% tank / tier` : `+${(u.perTier * 100).toFixed(1)}% ${u.stat === 'topSpeed' ? 'top speed' : u.stat} / tier`;
     text(ctx, effect, ux + 28, y + 44, { size: 11, color: UI.dim });
     for (let k = 0; k < UPGRADE_TIERS; k++) {
       const px = ux + 28 + k * 42, py = y + 54;
       ctx.fillStyle = k < tier ? u.color : 'rgba(255,255,255,0.08)';
-      roundRectPath(ctx, px, py, 36, 20, 3);
+      roundedPath(ctx, px, py, 36, 20, 3);
       ctx.fill();
       text(ctx, ['I', 'II', 'III', 'IV', 'V'][k], px + 18, py + 14, { size: 11, align: 'center', weight: 900, color: k < tier ? '#101218' : UI.dim });
     }
@@ -88,10 +82,7 @@ export function drawGarage(ctx, W, H, app, time) {
     const y = 118 + i * 82;
     const won = c.cupsWon.includes(cup.id), current = i === c.cupIndex, locked = i > c.cupIndex;
     panel(ctx, sx + 12, y, sw - 24, 74, { fill: current ? 'rgba(180,108,255,0.14)' : 'rgba(255,255,255,0.03)', edge: current ? UI.best : UI.panelEdge, r: 6 });
-    ctx.fillStyle = cup.color;
-    ctx.beginPath();
-    ctx.arc(sx + 42, y + 37, 20, 0, Math.PI * 2);
-    ctx.fill();
+    disc(ctx, cup.color, sx + 42, y + 37, 20);
     text(ctx, cup.tier[0], sx + 42, y + 44, { size: 18, weight: 900, align: 'center', color: '#1a1206' });
     text(ctx, cup.name.toUpperCase(), sx + 72, y + 28, { size: 14, weight: 900, spacing: 1, color: locked ? UI.dim : UI.text });
     text(ctx, won ? 'WON' : current ? `ROUND ${c.round + 1} / ${cup.tracks.length}` : locked ? 'LOCKED — win the cup above' : '', sx + 72, y + 46, { size: 11, weight: 700, color: won ? UI.good : current ? UI.accent2 : UI.dim });
@@ -99,10 +90,9 @@ export function drawGarage(ctx, W, H, app, time) {
       const { track } = getCircuit(id);
       const bx = sx + 72 + k * 44, by = y + 50;
       ctx.globalAlpha = locked ? 0.4 : 1;
-      drawTrackOutline(ctx, track, bx, by, 40, 22, { width: 1.5, pad: 2, color: k < c.round && current ? UI.good : '#e9e6df', casing: 'rgba(0,0,0,0)' });
+      drawTrackOutline(ctx, track, bx, by, 40, 22, { width: 1.5, pad: 2, color: won || (k < c.round && current) ? UI.good : '#e9e6df', casing: 'rgba(0,0,0,0)' });
       ctx.globalAlpha = 1;
     });
-    void trackById;
   });
 
   panel(ctx, sx, 382, sw, 328, { accent: UI.good });
@@ -113,19 +103,14 @@ export function drawGarage(ctx, W, H, app, time) {
   table.slice(0, 8).forEach((row, i) => {
     const y = 432 + i * 33;
     const me = row.short === 'YOU';
-    if (me) {
-      ctx.fillStyle = 'rgba(255,90,31,0.8)';
-      ctx.fillRect(sx + 10, y, sw - 20, 29);
-    }
+    if (me) box(ctx, 'rgba(255,90,31,0.8)', sx + 10, y, sw - 20, 29);
     const rival = RIVALS.find((r) => r.short === row.short);
     text(ctx, String(i + 1), sx + 26, y + 20, { size: 14, weight: 900, align: 'center', color: me ? '#140a05' : UI.text });
-    ctx.fillStyle = me ? PLAYER_LIVERY.color : rival?.color ?? '#888';
-    ctx.fillRect(sx + 42, y + 6, 4, 18);
+    box(ctx, me ? PLAYER_LIVERY.color : rival?.color ?? '#888', sx + 42, y + 6, 4, 18);
     text(ctx, me ? 'YOU' : rival?.name ?? row.short, sx + 54, y + 20, { size: 13, weight: 800, color: me ? '#140a05' : UI.text });
     text(ctx, `${row.points} PTS`, sx + sw - 18, y + 20, { size: 13, weight: 900, align: 'right', mono: true, color: me ? '#140a05' : UI.text });
     const leader = table[0].points || 1;
-    ctx.fillStyle = me ? 'rgba(20,10,5,0.35)' : 'rgba(255,255,255,0.08)';
-    ctx.fillRect(sx + 200, y + 23, (sw - 230) * (row.points / leader), 3);
+    box(ctx, me ? 'rgba(20,10,5,0.35)' : 'rgba(255,255,255,0.12)', sx + 54, y + 25, (sw - 160) * (row.points / leader), 3);
   });
 
   button(ctx, '◀ BACK', 20, H - 70, 140, 52, { action: 'back' });

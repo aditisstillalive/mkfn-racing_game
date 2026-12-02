@@ -1,6 +1,4 @@
-// Turns a circuit's control points into a sampled closed centre line: positions, tangents, normals, signed
-// curvature and distance every TRACK_SAMPLE_SPACING metres, plus edge polylines, sectors, corners and a
-// fast "where am I on the track" lookup used by physics, AI and timing.
+// Circuit geometry: sampled centre line, tangents, curvature, edges, sectors, corners, track lookup.
 
 import { TRACK_SAMPLE_SPACING, TRACK_WIDTH, RUNOFF_WIDTH, KERB_CURVATURE, SECTORS } from '../config.js';
 
@@ -149,10 +147,7 @@ function findRuns(track, threshold) {
   return runs;
 }
 
-/**
- * Where a world point lies on the track: nearest sample index, lateral offset from the centre (+ is left),
- * and the distance along the lap. Searches near `hint` when given, the whole lap otherwise.
- */
+/** Nearest sample, lateral offset (+ left) and lap distance of a world point; searches near `hint`. */
 export function locateOnTrack(track, x, y, hint = -1, out = {}) {
   const n = track.count;
   let best = -1, bestD = Infinity;
@@ -174,17 +169,4 @@ export function locateOnTrack(track, x, y, hint = -1, out = {}) {
   out.lateral = dx * track.nx[best] + dy * track.ny[best];
   out.distance = (track.s[best] + along + track.length) % track.length;
   return out;
-}
-
-/** Minimum gap between centre-line samples that are far apart along the lap (catches overlapping layouts). */
-export function closestApproach(track) {
-  let min = Infinity;
-  const skip = Math.ceil(80 / track.spacing);
-  for (let i = 0; i < track.count; i += 2) {
-    for (let j = i + skip; j < track.count - (i < skip ? skip - i : 0); j += 2) {
-      const d = Math.hypot(track.xs[i] - track.xs[j], track.ys[i] - track.ys[j]);
-      if (d < min) min = d;
-    }
-  }
-  return min;
 }

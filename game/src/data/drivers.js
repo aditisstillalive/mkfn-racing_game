@@ -1,6 +1,4 @@
-// The rival field: invented drivers with a livery, a car class and a racecraft profile. `pace` scales
-// how close to the limit they drive, `aggression` how readily they dive for a gap, `consistency` how
-// much their pace wobbles lap to lap.
+// The rival field: invented drivers with livery, car class, pace, aggression and consistency.
 
 export const PLAYER_LIVERY = { name: 'YOU', short: 'YOU', color: '#ff5a1f', trim: '#ffd23d', number: 7 };
 

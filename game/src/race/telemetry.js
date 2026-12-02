@@ -1,5 +1,4 @@
-// Player telemetry: a speed trace by distance for the current, last and best laps (drawn live in the HUD
-// and on the results screen), a rolling throttle/brake history, and the friction-circle G readings.
+// Player telemetry: speed trace by distance (current, last, best lap), pedal history and G readings.
 
 const BIN = 10; // metres per speed-trace sample
 const HISTORY = 360; // input history samples (about 6 s at 60 Hz)
@@ -50,4 +49,3 @@ export function closeTelemetryLap(tel, lapTime) {
 }
 
 export const TELEMETRY_HISTORY = HISTORY;
-export const TELEMETRY_BIN = BIN;

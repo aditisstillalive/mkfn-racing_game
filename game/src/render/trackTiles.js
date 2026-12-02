@@ -1,7 +1,4 @@
-// Tile cache for the static world: the circuit surface, scenery and (on night tracks) the lighting are
-// painted once into 512 px tiles of world space and reused every frame, and skid marks are burned into
-// the tiles as they are laid. A frame then costs a handful of drawImage calls instead of re-stroking the
-// whole circuit, which keeps the race smooth on software-rendered canvases.
+// Tile cache: the static world painted once into 512 px tiles, skid marks burned in, drawn per frame.
 
 import { paintedTrack, paintTrackSurface, paintScenery, paintNightStatic } from './trackPainter.js';
 

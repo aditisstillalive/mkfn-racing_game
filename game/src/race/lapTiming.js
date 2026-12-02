@@ -1,8 +1,9 @@
-// Lap and sector timing for every car: continuous race progress (so a lap only counts when the whole lap
-// was driven), lap and sector splits, personal and overall bests, and beacon times every BEACON_SPACING
-// metres that give live gaps between cars the way a timing screen does.
+// Lap timing: race progress, lap and sector splits, bests, and distance beacons for live gaps.
 
 import { BEACON_SPACING, SECTORS } from '../config.js';
+
+/** Beacons start this far behind the line, so the whole grid has beacon times from lights out. */
+const BEACON_ORIGIN = 100;
 
 /** Timing record for one car starting `gridOffset` metres behind the line. */
 export function createTiming(gridOffset) {
@@ -26,10 +27,7 @@ export function createTiming(gridOffset) {
   };
 }
 
-/**
- * Advance timing for one car after its physics step. Returns a list of events ('lap', 'sector', 'best',
- * 'finish') for the HUD and effects.
- */
+/** Advance one car's timing; returns events ('lap', 'sector', 'best', 'finish'). */
 export function updateTiming(timing, car, track, raceTime, laps, overallBest) {
   const events = [];
   if (timing.prevLapDistance === null) timing.prevLapDistance = car.lapDistance;
@@ -40,7 +38,7 @@ export function updateTiming(timing, car, track, raceTime, laps, overallBest) {
   if (timing.finished) return events;
   timing.progress += delta;
 
-  while (timing.progress >= (timing.beacons.length + 1) * BEACON_SPACING) timing.beacons.push(raceTime);
+  while (timing.progress >= timing.beacons.length * BEACON_SPACING - BEACON_ORIGIN) timing.beacons.push(raceTime);
 
   // Sector splits within the current lap.
   if (timing.progress >= 0) {
@@ -82,9 +80,16 @@ export function updateTiming(timing, car, track, raceTime, laps, overallBest) {
   return events;
 }
 
-/** Live gap in seconds from `timing` back to `ahead` (the leader or the car in front), by shared beacon. */
-export function gapBetween(ahead, timing) {
-  const b = timing.beacons.length - 1;
-  if (b < 0 || ahead.beacons.length <= b) return 0;
-  return timing.beacons[b] - ahead.beacons[b];
+/**
+ * Live gap (s) from `timing` back to `ahead`: time since `ahead` was at this car's current distance, read off its
+ * beacon times (beacons[k] = race time at progress k * BEACON_SPACING - BEACON_ORIGIN). Grows down the running order.
+ */
+export function gapBetween(ahead, timing, now) {
+  const p = timing.progress, k = (p + BEACON_ORIGIN) / BEACON_SPACING;
+  if (k < 0 || ahead.progress <= p) return 0;
+  const i = Math.floor(k), b = ahead.beacons;
+  if (i + 1 < b.length) return now - (b[i] + (b[i + 1] - b[i]) * (k - i));
+  // `ahead` is less than one beacon further on: interpolate from its last beacon to where it is now
+  const from = i * BEACON_SPACING - BEACON_ORIGIN, t0 = b[i] ?? 0;
+  return now - (t0 + ((now - t0) * (p - from)) / Math.max(1e-6, ahead.progress - from));
 }

@@ -1,7 +1,4 @@
-// Vehicle dynamics: a top-down slip model. Each step the car's heading turns at the yaw rate its steering
-// asks for; the tyres can only pull the velocity round with so much lateral force (grip x g), so asking for
-// more than that makes the car slide: a drift that scrubs speed, lays skid marks and charges the boost.
-// The surface under the car (asphalt or run-off) sets grip and drag; the barrier stops the car and scrapes.
+// Top-down slip model: yaw from steering, lateral grip limit (slides past it), surface drag, barriers.
 
 import { G, RUNOFF_WIDTH } from '../config.js';
 import { approach, clamp } from '../core/mathUtil.js';
@@ -46,10 +43,6 @@ export function classGripOn(stats, def) {
   return stats.grip + (1 - stats.grip) * looseness(def) * 0.7;
 }
 
-/** Speed in m/s, whatever the direction of travel. */
-export function carSpeed(car) {
-  return Math.hypot(car.u, car.v);
-}
 
 /** World-frame velocity of a car. */
 export function worldVelocity(car) {
@@ -64,10 +57,7 @@ export function setWorldVelocity(car, vx, vy) {
   car.v = -s * vx + c * vy;
 }
 
-/**
- * Advance one car by `dt` under `input` ({ throttle, brake, steer, handbrake, boost }) on `track`.
- * `surface` is the track's surface grip already blended for this car class.
- */
+/** Advance one car by `dt` under `input` on `track`; `surface` is the blended surface grip. */
 export function stepCar(car, input, track, dt) {
   const st = car.stats;
   const def = track.def;

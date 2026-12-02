@@ -1,7 +1,4 @@
-// The racing line and its braking profile. The line is the minimum-curvature path inside the asphalt (so
-// it swings out-in-out through corners); the profile is the fastest speed a car can hold along it given its
-// grip, braking and top speed, found with a cornering limit and a backward braking pass. AI drivers aim at
-// the line and lift or brake to the profile, which is what makes them brake early for real corners.
+// Racing line (minimum curvature inside the asphalt) and the speed profile a car can hold along it.
 
 import { G } from '../config.js';
 import { curvatureOf } from './trackGeometry.js';
@@ -60,10 +57,7 @@ export function racingLinePath(track, offsets) {
   return { x, y, curvature: k };
 }
 
-/**
- * Target speed (m/s) at every sample for a car with `grip` (surface already folded in), `brake` (m/s^2)
- * and `topSpeed`: cornering limit sqrt(mu g / k), then a backward pass so the car can brake in time.
- */
+/** Target speed (m/s) per sample: cornering limit sqrt(mu g / k), then a backward braking pass. */
 export function speedProfile(track, line, grip, brake, topSpeed) {
   const n = track.count;
   const v = new Float32Array(n);

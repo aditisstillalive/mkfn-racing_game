@@ -1,5 +1,4 @@
-// Follow camera: leads the player's car in its direction of travel, pulls back as speed rises (so speed
-// reads as more road rushing through the frame) and shakes briefly on impacts.
+// Follow camera: leads the car, pulls back with speed, shakes on the player's own impacts.
 
 import { BASE_PIXELS_PER_METRE } from '../config.js';
 import { worldVelocity } from '../physics/carPhysics.js';

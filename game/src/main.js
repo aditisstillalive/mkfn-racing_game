@@ -1,10 +1,8 @@
-// KERBFIRE entry point: sizes the canvas, owns the app state and the screen flow (title → select or
-// garage → race → results), runs the fixed-step race loop, and renders the ?shot= scenes for screenshots.
+// KERBFIRE entry point: app state, screen flow (title → select/garage → race → results), fixed-step race loop.
 
-import { STEP, RACE_LAPS, START_LIGHTS } from './config.js';
+import { STEP, RACE_LAPS, TRIAL_LAPS, START_LIGHTS } from './config.js';
 import { TRACKS } from './data/tracks.js';
 import { CAR_CLASSES } from './data/cars.js';
-import { CUPS } from './data/career.js';
 import { createRace } from './race/raceSetup.js';
 import { resetToTrack } from './race/recovery.js';
 import { stepRace } from './race/raceDirector.js';
@@ -15,12 +13,12 @@ import { installControls, takePressed, takeClicks, readDriving, createDrivingSta
 import { startAudio, updateCarAudio, beep } from './audio/engineAudio.js';
 import { loadCareer, saveCareer, buyUpgrade, applyRaceResults, currentCup } from './career/careerStore.js';
 import { useLayout, hitRegions, clearHitRegions, panel, text, button } from './ui/widgets.js';
-import { drawTitle, TITLE_MENU } from './ui/titleScreen.js';
 import { drawSelect } from './ui/selectScreen.js';
 import { drawGarage } from './ui/garageScreen.js';
 import { drawResults } from './ui/resultsScreen.js';
-import { stageRaceShot, stageFinishShot, stagedCareer, SHOT_SELECTION } from './shots/shotScenes.js';
 import { UPGRADES } from './data/career.js';
+import { drawTitle, TITLE_MENU } from './ui/titleScreen.js';
+import { box } from './core/paint.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d', { alpha: false });
@@ -53,6 +51,7 @@ const app = {
   driving: createDrivingState(),
   time: 0,
   attract: null,
+  resultsDue: null,
   layoutScale: 1,
 };
 
@@ -75,7 +74,7 @@ function startRace() {
   app.race = createRace({
     trackId, carId,
     upgrades: app.mode === 'quick' ? {} : app.career.upgrades,
-    laps: app.mode === 'trial' ? 5 : app.laps,
+    laps: app.mode === 'trial' ? TRIAL_LAPS : app.laps,
     gridSlot: app.mode === 'trial' ? 0 : cupMode ? 5 : 4,
     fieldSize: app.mode === 'trial' ? 1 : undefined,
     ghost: app.mode === 'trial',
@@ -89,7 +88,7 @@ function startRace() {
   app.lastLights = 0;
   app.screen = 'race';
   app.paused = false;
-  app.resultsQueued = false;
+  app.resultsDue = null;
   status.textContent = `Race on ${TRACKS.find((t) => t.id === trackId).name}. Wait for the lights.`;
 }
 
@@ -111,6 +110,7 @@ function act(action) {
     if (verb === 'cup') app.screen = 'garage';
     else app.screen = 'select';
   } else if (verb === 'garage') { app.mode = 'cup'; app.screen = 'garage'; }
+  else if (verb === 'mode') app.mode = arg;
   else if (verb === 'track') app.trackIndex = Number(arg);
   else if (verb === 'car') app.carIndex = Number(arg);
   else if (verb === 'start' || verb === 'cup-race') { if (verb === 'cup-race') app.mode = 'cup'; startRace(); }
@@ -120,32 +120,29 @@ function act(action) {
   else if (verb === 'continue') app.screen = app.mode === 'cup' ? 'garage' : 'select';
   else if (verb === 'retry') startRace();
   else if (verb === 'resume') app.paused = false;
-  else if (verb === 'quit') { app.paused = false; app.screen = 'title'; }
+  else if (verb === 'quit') { app.paused = false; app.resultsDue = null; app.screen = 'title'; }
 }
+
+const VERTICAL = { ArrowDown: 1, KeyS: 1, ArrowUp: -1, KeyW: -1 };
+const HORIZONTAL = { ArrowRight: 1, KeyD: 1, ArrowLeft: -1, KeyA: -1 };
+const cycle = (i, step, n) => (i + (step ?? 0) + n) % n;
 
 function handleKeys(keys) {
   for (const k of keys) {
     startAudio();
     if (app.screen === 'title') {
-      if (k === 'ArrowDown' || k === 'KeyS') app.menuIndex = (app.menuIndex + 1) % TITLE_MENU.length;
-      if (k === 'ArrowUp' || k === 'KeyW') app.menuIndex = (app.menuIndex + TITLE_MENU.length - 1) % TITLE_MENU.length;
+      app.menuIndex = cycle(app.menuIndex, VERTICAL[k], TITLE_MENU.length);
       if (k === 'Enter' || k === 'Space') act(TITLE_MENU[app.menuIndex].action);
     } else if (app.screen === 'select') {
-      if (k === 'ArrowRight' || k === 'KeyD') app.trackIndex = (app.trackIndex + 1) % TRACKS.length;
-      if (k === 'ArrowLeft' || k === 'KeyA') app.trackIndex = (app.trackIndex + TRACKS.length - 1) % TRACKS.length;
-      if (k === 'ArrowDown' || k === 'KeyS') app.carIndex = (app.carIndex + 1) % CAR_CLASSES.length;
-      if (k === 'ArrowUp' || k === 'KeyW') app.carIndex = (app.carIndex + CAR_CLASSES.length - 1) % CAR_CLASSES.length;
+      app.trackIndex = cycle(app.trackIndex, HORIZONTAL[k], TRACKS.length);
+      app.carIndex = cycle(app.carIndex, VERTICAL[k], CAR_CLASSES.length);
+      if (k === 'KeyM') act(`mode:${app.mode === 'trial' ? 'quick' : 'trial'}`);
       if (k === 'Enter') act('start');
       if (k === 'Escape') act('back');
     } else if (app.screen === 'garage') {
-      if (k === 'ArrowDown' || k === 'KeyS') app.garageIndex = (app.garageIndex + 1) % UPGRADES.length;
-      if (k === 'ArrowUp' || k === 'KeyW') app.garageIndex = (app.garageIndex + UPGRADES.length - 1) % UPGRADES.length;
+      app.garageIndex = cycle(app.garageIndex, VERTICAL[k], UPGRADES.length);
       if (k === 'Enter') buyUpgrade(app.career, UPGRADES[app.garageIndex].id);
-      if (k === 'KeyC') {
-        const i = CAR_CLASSES.findIndex((c) => c.id === app.career.carId);
-        app.career.carId = CAR_CLASSES[(i + 1) % CAR_CLASSES.length].id;
-        saveCareer(app.career);
-      }
+      if (k === 'KeyC') act(`class:${CAR_CLASSES[cycle(CAR_CLASSES.findIndex((c) => c.id === app.career.carId), 1, CAR_CLASSES.length)].id}`);
       if (k === 'KeyR') act('cup-race');
       if (k === 'Escape') act('back');
     } else if (app.screen === 'race') {
@@ -189,17 +186,22 @@ function updateRace(dt) {
     else if (race.lightsOn === 0 && race.started) beep(true);
     app.lastLights = race.lightsOn;
   }
-  if (race.player.scrape > 0.8 || race.contacts.some(() => true)) app.cam.shake = Math.min(1, app.cam.shake + 0.15);
+  const playerHit = race.contacts.some((c) => c.a === race.player || c.b === race.player);
+  if (race.player.scrape > 0.8 || playerHit) app.cam.shake = Math.min(1, app.cam.shake + 0.15);
   followCar(app.cam, race.player, screen.h, dt);
   updateCarAudio(race.player, true);
   if (race.phase === 'finished' && !app.confetti) {
     app.confetti = true;
     emitConfetti(app.fx, race.track.xs[0], race.track.ys[0]);
   }
-  if (race.classified && !app.resultsQueued) {
-    app.resultsQueued = true;
+  // show results 1.8 s after classification; quitting or restarting the race drops the deadline
+  if (race.classified && app.resultsDue === null) {
+    app.resultsDue = app.time + 1.8;
     app.confetti = false;
-    setTimeout(finishRace, 1800);
+  }
+  if (app.resultsDue !== null && app.time >= app.resultsDue) {
+    app.resultsDue = null;
+    finishRace();
   }
 }
 
@@ -207,8 +209,7 @@ function render() {
   clearHitRegions();
   const { w, h, dpr } = screen;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#0b0e16';
-  ctx.fillRect(0, 0, w, h);
+  box(ctx, '#0b0e16', 0, 0, w, h);
   if (app.screen === 'race' || app.screen === 'results') {
     drawRaceFrame(ctx, screen, app.race, app.cam, app.fx, { hud: app.screen === 'race', tags: app.screen === 'race' });
   } else if (app.screen === 'title' && app.attract) {
@@ -224,8 +225,7 @@ function render() {
 }
 
 function drawPause(W, H) {
-  ctx.fillStyle = 'rgba(5,6,10,0.6)';
-  ctx.fillRect(0, 0, W, H);
+  box(ctx, 'rgba(5,6,10,0.6)', 0, 0, W, H);
   panel(ctx, W / 2 - 180, H / 2 - 140, 360, 280);
   text(ctx, 'PAUSED', W / 2, H / 2 - 90, { size: 32, weight: 900, align: 'center', spacing: 4 });
   button(ctx, 'RESUME', W / 2 - 140, H / 2 - 60, 280, 50, { action: 'resume', active: true });
@@ -256,29 +256,11 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-/** Render a ?shot= scene once and stop: the frame the screenshot tool captures. */
-function renderShot(name) {
-  if (name === 'race') {
-    const scene = stageRaceShot(screen.h, params.get('track') ?? undefined);
-    Object.assign(app, { screen: 'race', race: scene.race, fx: scene.fx, cam: scene.cam });
-  } else if (name === 'finish') {
-    const scene = stageFinishShot(screen.h);
-    Object.assign(app, { screen: 'results', race: scene.race, fx: scene.fx, cam: scene.cam, mode: 'quick', resultsAt: -10 });
-  } else if (name === 'garage') {
-    Object.assign(app, { screen: 'garage', career: stagedCareer(), garageIndex: 2, time: 1.1 });
-  } else {
-    Object.assign(app, { screen: 'select', mode: 'quick', career: stagedCareer(), time: 0.4, ...SHOT_SELECTION });
-  }
-  render();
-  document.body.dataset.shot = 'ready';
-}
+export { app, screen, render };
 
-const params = new URLSearchParams(location.search);
-const shot = params.get('shot');
-if (shot) renderShot(shot);
-else {
+// tools/shots/ sets KERBFIRE_STILL to stage single frames for the screenshots
+if (!window.KERBFIRE_STILL) {
   installControls(canvas);
   startAttract();
   requestAnimationFrame(frame);
 }
-void CUPS;

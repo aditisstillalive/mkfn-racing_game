@@ -1,5 +1,4 @@
-// Builds a race: the circuit (cached with its racing line), each car's effective stats (class plus garage
-// upgrades), the starting grid and every car's braking profile for the AI.
+// Builds a race: cached circuit and racing line, upgraded car stats, the grid and AI speed profiles.
 
 import { GRID_SIZE } from '../config.js';
 import { trackById } from '../data/tracks.js';
@@ -57,9 +56,7 @@ export function idealLapTime(trackId, carId) {
   return idealCache.get(key);
 }
 
-/**
- * A new race. options: { trackId, carId, upgrades, laps, gridSlot, aiPace, playerIsAI, seed }.
- */
+/** A new race. options: { trackId, carId, upgrades, laps, gridSlot, aiPace, playerIsAI, seed }. */
 export function createRace(options) {
   const { track, lineOffsets, line } = getCircuit(options.trackId);
   const laps = options.laps ?? 3;

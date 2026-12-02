@@ -1,11 +1,8 @@
-// Keyboard and mouse. Driving: arrows or WASD, Space handbrake, Shift boost; Esc pauses; Enter / Space
-// confirm in menus. Steering and pedals ramp rather than snap so keyboard driving stays smooth. Mouse
-// clicks are queued for the menus' button regions.
+// Keyboard and mouse: arrows/WASD drive, Space handbrake, Shift boost, Esc pause; ramped steering.
 
 const held = new Set();
 const pressed = [];
 const clicks = [];
-let mouse = { x: 0, y: 0 };
 
 export function installControls(canvas) {
   window.addEventListener('keydown', (e) => {
@@ -15,9 +12,6 @@ export function installControls(canvas) {
   });
   window.addEventListener('keyup', (e) => held.delete(e.code));
   window.addEventListener('blur', () => held.clear());
-  canvas.addEventListener('mousemove', (e) => {
-    mouse = { x: e.offsetX, y: e.offsetY };
-  });
   canvas.addEventListener('mousedown', (e) => {
     clicks.push({ x: e.offsetX, y: e.offsetY });
   });
@@ -33,9 +27,6 @@ export function takeClicks() {
   return clicks.splice(0, clicks.length);
 }
 
-export function mousePosition() {
-  return mouse;
-}
 
 const isDown = (...codes) => codes.some((c) => held.has(c));
 

@@ -1,6 +1,4 @@
-// The career: credits, the chosen car, garage upgrade tiers, championship progress and standings, lap
-// records and race stats, saved to localStorage. Applies a race's classification to the standings and
-// pays out prize money.
+// The saved career: credits, car, upgrades, cup progress, standings, records; pays out race results.
 
 import { SAVE_KEY } from '../config.js';
 import { CUPS, UPGRADES, UPGRADE_TIERS, newCareer } from '../data/career.js';
